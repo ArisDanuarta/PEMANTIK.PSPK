@@ -18,7 +18,7 @@ class DashboardPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(dashboardNotifierProvider);
+    final state = ref.watch(dashboardProvider);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -53,7 +53,7 @@ class DashboardPage extends ConsumerWidget {
                   title: 'Gagal Memuat',
                   description: state.error!,
                   actionLabel: 'Coba Lagi',
-                  onAction: () => ref.read(dashboardNotifierProvider.notifier).refresh(),
+                  onAction: () => ref.read(dashboardProvider.notifier).refresh(),
                 ),
               ),
             )

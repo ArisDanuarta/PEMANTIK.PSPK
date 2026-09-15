@@ -1,7 +1,6 @@
 import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../core/supabase/supabase_client.dart';
 import '../../core/storage/secure_storage.dart';
 import 'dashboard_state.dart';
 
