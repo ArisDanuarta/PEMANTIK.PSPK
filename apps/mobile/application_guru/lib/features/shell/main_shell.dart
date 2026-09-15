@@ -5,31 +5,16 @@ import '../../core/theme/app_colors.dart';
 import 'tab_indicator.dart';
 import 'server_status_provider.dart';
 
-// Halaman nyata
 import '../dashboard/dashboard_page.dart';
+import '../kelas/kelas_page.dart';
+import '../siswa/siswa_page.dart';
 
-// Placeholder pages sementara (akan diganti di Tahap 4, 5, 6)
-class _KelasPage extends StatelessWidget {
-  const _KelasPage();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: Text('Kelas\n(Akan dibangun di Tahap 4)')),
-      );
-}
-
+// Placeholder pages sementara (akan diganti di Tahap 5, 6)
 class _SesiUjianPage extends StatelessWidget {
   const _SesiUjianPage();
   @override
   Widget build(BuildContext context) => const Scaffold(
         body: Center(child: Text('Sesi Ujian\n(Akan dibangun di Tahap 6)')),
-      );
-}
-
-class _SiswaPage extends StatelessWidget {
-  const _SiswaPage();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: Text('Siswa\n(Akan dibangun di Tahap 4)')),
       );
 }
 
@@ -54,9 +39,9 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   static const _pages = [
     DashboardPage(),
-    _KelasPage(),
+    KelasPage(),
     _SesiUjianPage(),
-    _SiswaPage(),
+    SiswaPage(),
     _IntervensiPage(),
   ];
 
