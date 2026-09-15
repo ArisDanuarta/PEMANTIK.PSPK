@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-
-// Placeholder imports - akan diisi saat fitur dibangun per tahap.
-// Gunakan stub widget sementara agar router bisa dikompilasi tanpa error.
+import '../../features/auth/login_page.dart';
+import '../../features/shell/main_shell.dart';
 
 /// Router utama aplikasi Guru Pemantik.
 /// Named routes terdaftar di sini; MaterialPageRoute dibuat di generateRoute.
@@ -29,28 +28,32 @@ class AppRouter {
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
       case login:
-        return MaterialPageRoute(
-          builder: (_) => const _PlaceholderPage(title: 'Login'),
-        );
+        return _fadeRoute(const LoginPage());
+
       case home:
-        return MaterialPageRoute(
-          builder: (_) => const _PlaceholderPage(title: 'Home Shell'),
-        );
-      case sesiUjian:
-        return MaterialPageRoute(
-          builder: (_) => const _PlaceholderPage(title: 'Sesi Ujian'),
-        );
+        return _fadeRoute(const MainShell());
+
       case intervensiDetail:
         final args = settings.arguments as Map<String, dynamic>? ?? {};
         final id = args['id'] as String? ?? '';
         return MaterialPageRoute(
           builder: (_) => _PlaceholderPage(title: 'Detail Intervensi $id'),
         );
+
       default:
-        return MaterialPageRoute(
-          builder: (_) => const _PlaceholderPage(title: '404'),
-        );
+        return _fadeRoute(const LoginPage());
     }
+  }
+
+  /// Route dengan transisi fade — lebih halus dari slide default.
+  static PageRouteBuilder<void> _fadeRoute(Widget page) {
+    return PageRouteBuilder(
+      pageBuilder: (context, animation, secondaryAnimation) => page,
+      transitionsBuilder: (context, anim, secondaryAnim, child) {
+        return FadeTransition(opacity: anim, child: child);
+      },
+      transitionDuration: const Duration(milliseconds: 250),
+    );
   }
 }
 
