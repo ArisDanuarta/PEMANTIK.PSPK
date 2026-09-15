@@ -4,21 +4,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/loading_spinner.dart';
+import '../../shared/widgets/empty_state.dart';
+import 'dashboard_provider.dart';
 
-// Tahap 3 akan mengisi file ini sepenuhnya.
-// Untuk saat ini, halaman ini menampilkan skeleton placeholder
-// agar MainShell dapat dikompilasi tanpa error.
+import 'widgets/kpi_summary_row.dart';
+import 'widgets/demographics_section.dart';
+import 'widgets/recent_sessions_list.dart';
+import 'widgets/assessment_timeline.dart';
 
-/// Halaman Dashboard Guru — placeholder untuk Tahap 3.
+/// Halaman utama Dashboard Guru.
 class DashboardPage extends ConsumerWidget {
   const DashboardPage({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(dashboardNotifierProvider);
+
     return Scaffold(
       backgroundColor: AppColors.background,
       body: CustomScrollView(
         slivers: [
+          // ── App Bar ────────────────────────────────────────────────────────
           SliverAppBar(
             backgroundColor: AppColors.birNavy,
             expandedHeight: 120,
@@ -26,23 +32,73 @@ class DashboardPage extends ConsumerWidget {
             flexibleSpace: FlexibleSpaceBar(
               titlePadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
               title: Text(
-                'Dashboard',
+                'Beranda',
                 style: AppTextStyles.heading2.copyWith(color: Colors.white),
               ),
             ),
           ),
-          const SliverFillRemaining(
-            child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  LoadingSpinner(),
-                  SizedBox(height: 16),
-                  Text('Memuat dashboard...'),
-                ],
+
+          // ── Content ────────────────────────────────────────────────────────
+          if (state.isLoading)
+            const SliverFillRemaining(
+              child: Center(
+                child: LoadingSpinner(),
               ),
+            )
+          else if (state.error != null)
+            SliverFillRemaining(
+              child: Center(
+                child: EmptyState(
+                  emoji: '⚠️',
+                  title: 'Gagal Memuat',
+                  description: state.error!,
+                  actionLabel: 'Coba Lagi',
+                  onAction: () => ref.read(dashboardNotifierProvider.notifier).refresh(),
+                ),
+              ),
+            )
+          else
+            SliverList(
+              delegate: SliverChildListDelegate([
+                const SizedBox(height: 16),
+
+                // 1. KPI
+                if (state.stats != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: KpiSummaryRow(stats: state.stats!),
+                  ),
+                const SizedBox(height: 24),
+
+                // 2. Timeline Asesmen Sekolah
+                if (state.timelineStages.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AssessmentTimeline(stages: state.timelineStages),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
+                // 3. Demografi (Accordion)
+                if (state.demographics != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: DemographicsSection(data: state.demographics!),
+                  ),
+                  const SizedBox(height: 24),
+                ],
+
+                // 4. Riwayat Ujian Terbaru
+                if (state.recentSessions.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: RecentSessionsList(sessions: state.recentSessions),
+                  ),
+                ],
+
+                const SizedBox(height: 32),
+              ]),
             ),
-          ),
         ],
       ),
     );
