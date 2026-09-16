@@ -9,15 +9,7 @@ import '../dashboard/dashboard_page.dart';
 import '../kelas/kelas_page.dart';
 import '../siswa/siswa_page.dart';
 import '../intervensi/intervensi_page.dart';
-
-// Placeholder pages sementara (akan diganti di Tahap 6)
-class _SesiUjianPage extends StatelessWidget {
-  const _SesiUjianPage();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        body: Center(child: Text('Sesi Ujian\n(Akan dibangun di Tahap 6)')),
-      );
-}
+import '../sesi/sesi_page.dart';
 
 /// Shell navigasi utama aplikasi guru — 5 tab sesuai Blueprint.
 class MainShell extends ConsumerStatefulWidget {
@@ -33,7 +25,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   static const _pages = [
     DashboardPage(),
     KelasPage(),
-    _SesiUjianPage(),
+    SesiPage(),
     SiswaPage(),
     IntervensiPage(),
   ];
