@@ -19,13 +19,16 @@ class RecentSessionsList extends StatelessWidget {
           accentColor: AppColors.merahMarun,
         ),
         const SizedBox(height: 16),
-        Container(
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.border),
-          ),
-          child: Column(
+        Material(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border.all(color: AppColors.border),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Column(
             children: sessions.map((session) {
               final isLast = sessions.last == session;
               return Column(
@@ -82,6 +85,7 @@ class RecentSessionsList extends StatelessWidget {
               );
             }).toList(),
           ),
+        ),
         ),
       ],
     );

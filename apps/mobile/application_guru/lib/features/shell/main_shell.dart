@@ -49,12 +49,9 @@ class _MainShellState extends ConsumerState<MainShell> {
     final isServerAktif = serverStatus.isActive;
 
     return Scaffold(
-      // IndexedStack: hanya halaman aktif yang dirender,
-      // halaman lain tetap 'hidup' (state terjaga) tapi tidak dirender.
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
-      ),
+      // Render hanya halaman yang aktif untuk mengurangi beban render 
+      // yang menyebabkan ANR (Signal 3) pada beberapa device saat startup.
+      body: _pages[_currentIndex],
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.border, width: 1)),
