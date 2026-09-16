@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/storage/secure_storage.dart';
 import '../../../core/supabase/supabase_client.dart';
@@ -96,30 +97,34 @@ class Auth extends _$Auth {
           return;
         }
 
-        // Set session manually to Supabase Auth client
-        final session = await SupabaseConfig.client.auth.setSession(
-          sessionData['refresh_token'],
-        );
+        final userId = sessionData['user']?['id'];
         
-        final user = session.user;
-        if (user == null) {
+        if (userId == null) {
           state = const AuthState(
-            error: 'Gagal mengatur sesi login.',
+            error: 'Gagal mendapatkan data user dari sesi.',
           );
           return;
         }
+
+        // Karena Supabase diinisialisasi dengan accessToken callback,
+        // kita tidak boleh menggunakan supabase.auth.setSession() secara manual.
+        // Cukup simpan token ke secureStorage, dan client otomatis menggunakannya.
+        await secureStorage.write(
+          key: StorageKeys.teacherJwt,
+          value: sessionData['access_token'],
+        );
 
         // Verifikasi bahwa user memiliki role teacher
         final userData = await SupabaseConfig.client
             .from('users')
             .select('id, full_name, school_id, role')
-            .eq('id', user.id)
+            .eq('id', userId)
             .maybeSingle();
 
         if (!_mounted) return;
 
         if (userData == null || userData['role'] != 'teacher') {
-          await SupabaseConfig.client.auth.signOut();
+          await secureStorage.deleteAll();
           state = AuthState(
             error: 'Akun ini bukan akun guru. Role: ${userData?['role'] ?? "tidak diketahui"}',
           );
@@ -172,12 +177,18 @@ class Auth extends _$Auth {
 
       String errorMsg = 'Terjadi kesalahan jaringan. Pastikan perangkat terhubung internet.';
 
-      if (e.toString().contains('FunctionException') || e.toString().contains('error')) {
+      if (e is FunctionsHttpException) {
+        if (e.status == 404) {
+          errorMsg = 'Sistem sedang dalam pemeliharaan (Fungsi belum tersedia). Hubungi administrator.';
+        } else {
+          errorMsg = 'Terjadi kesalahan server (Kode: ${e.status}). Silakan coba lagi.';
+        }
+      } else if (e.toString().contains('FunctionException') || e.toString().toLowerCase().contains('error')) {
         try {
-          final errorStr = e.toString();
+          final errorStr = e.toString().toLowerCase();
           if (errorStr.contains('tidak ditemukan') || errorStr.contains('tidak terdaftar')) {
             errorMsg = 'Username tidak terdaftar atau akun dinonaktifkan.';
-          } else if (errorStr.contains('Password salah')) {
+          } else if (errorStr.contains('password salah') || errorStr.contains('invalid login credentials')) {
             errorMsg = 'Password salah. Silakan coba lagi.';
           } else {
             errorMsg = 'Login ditolak oleh server. Periksa kembali data Anda.';
@@ -192,7 +203,6 @@ class Auth extends _$Auth {
   /// Logout: hapus semua data sesi + clear database lokal.
   Future<void> logout() async {
     try {
-      await SupabaseConfig.client.auth.signOut();
       await secureStorage.deleteAll();
 
       final db = ref.read(databaseProvider);

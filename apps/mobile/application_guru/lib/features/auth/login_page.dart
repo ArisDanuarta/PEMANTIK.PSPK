@@ -115,7 +115,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           children: [
                             // Logo
                             Container(
-                              width: 800,
+                              width: 80,
                               height: 80,
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(14),
