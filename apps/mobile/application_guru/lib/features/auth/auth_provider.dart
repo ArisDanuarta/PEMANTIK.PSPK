@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -49,13 +50,12 @@ class Auth extends _$Auth {
   /// Cek auth awal — dipanggil dari _AppEntry di main.dart.
   Future<bool> checkInitialAuth() async {
     try {
-      final token = await secureStorage
-          .read(key: StorageKeys.teacherJwt)
+      final sessionStr = await readSecure(StorageKeys.teacherSession)
           .timeout(const Duration(seconds: 3));
 
       if (!_mounted) return false;
 
-      if (token != null) {
+      if (sessionStr != null) {
         log('[Auth] Sesi guru ditemukan.');
         state = const AuthState(isAuthenticated: true);
         return true;
@@ -117,26 +117,21 @@ class Auth extends _$Auth {
           return;
         }
 
-        // Simpan token ke memory cache DAN ke storage via SupabaseConfig.setToken().
-        await SupabaseConfig.setToken(sessionData['access_token']);
+        // Simpan token ke memory cache
+        SupabaseConfig.setToken(sessionData['access_token']);
 
-        // Simpan profil ke SecureStorage (4 write concurrent-safe karena dilakukan sequential)
-        await secureStorage.write(
-          key: StorageKeys.teacherId,
-          value: teacherData['id'] as String? ?? '',
-        );
-        await secureStorage.write(
-          key: StorageKeys.schoolId,
-          value: teacherData['school_id'] as String? ?? '',
-        );
-        await secureStorage.write(
-          key: StorageKeys.teacherName,
-          value: teacherData['full_name'] as String? ?? '',
-        );
-        await secureStorage.write(
-          key: StorageKeys.teacherEmail,
-          value: username,
-        );
+        // Simpan profil + token ke SecureStorage HANYA DENGAN 1 WRITE (JSON)
+        // Ini menghindari 4 kali sequential writes yang menyebabkan ANR (Signal 3)
+        // dan dibungkus lock agar thread-safe
+        final teacherMap = Map<String, dynamic>.from(teacherData);
+        teacherMap['email'] = username;
+
+        final combined = jsonEncode({
+          'access_token': sessionData['access_token'],
+          'teacher': teacherMap,
+        });
+
+        await writeSecure(StorageKeys.teacherSession, combined);
 
         log('[Auth] Login guru berhasil: ${teacherData['full_name']}');
 

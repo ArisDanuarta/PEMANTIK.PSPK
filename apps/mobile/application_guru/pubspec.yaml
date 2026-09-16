@@ -55,6 +55,7 @@ dependencies:
   url_launcher: ^6.3.0
   permission_handler: 11.3.1
   fl_chart: ^1.2.0
+  synchronized: ^3.4.2
 
 dev_dependencies:
   flutter_test:

@@ -109,22 +109,21 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
   }
 
   Future<void> _checkAuth() async {
-    String? token;
+    String? sessionStr;
     try {
-      token = await secureStorage
-          .read(key: StorageKeys.teacherJwt)
+      sessionStr = await readSecure(StorageKeys.teacherSession)
           .timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('Error reading secure storage: $e');
       try {
-        await secureStorage.deleteAll().timeout(const Duration(seconds: 1));
+        await deleteAllSecure().timeout(const Duration(seconds: 1));
       } catch (_) {}
-      token = null;
+      sessionStr = null;
     }
 
     if (!mounted) return;
 
-    if (token != null) {
+    if (sessionStr != null) {
       widget.onAuthResolved(true);
       Navigator.of(context).pushReplacementNamed(AppRouter.home);
     } else {
