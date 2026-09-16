@@ -1,12 +1,40 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
+import '../../core/supabase/supabase_client.dart';
 import 'siswa_state.dart';
 
-class SiswaRiwayatPage extends StatelessWidget {
+class SiswaRiwayatPage extends StatefulWidget {
   final SiswaModel siswa;
 
   const SiswaRiwayatPage({super.key, required this.siswa});
+
+  @override
+  State<SiswaRiwayatPage> createState() => _SiswaRiwayatPageState();
+}
+
+class _SiswaRiwayatPageState extends State<SiswaRiwayatPage> {
+  late Future<List<Map<String, dynamic>>> _riwayatFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _riwayatFuture = _fetchRiwayat();
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchRiwayat() async {
+    try {
+      final res = await SupabaseConfig.client
+          .from('assessment_sessions')
+          .select('score, completed_at, phase')
+          .eq('student_id', widget.siswa.id)
+          .eq('status', 'completed')
+          .order('completed_at', ascending: false);
+      return List<Map<String, dynamic>>.from(res);
+    } catch (e) {
+      return [];
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,29 +64,29 @@ class SiswaRiwayatPage extends StatelessWidget {
                     width: 80,
                     height: 80,
                     decoration: BoxDecoration(
-                      color: siswa.jenisKelamin == 'L' 
+                      color: widget.siswa.jenisKelamin == 'L' 
                           ? AppColors.birTeal.withValues(alpha: 0.1)
                           : AppColors.kuningEmas.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
                     child: Center(
                       child: Text(
-                        _getInitials(siswa.namaLengkap),
+                        _getInitials(widget.siswa.namaLengkap),
                         style: AppTextStyles.heading1.copyWith(
-                          color: siswa.jenisKelamin == 'L' ? AppColors.birTeal : AppColors.kuningEmas,
+                          color: widget.siswa.jenisKelamin == 'L' ? AppColors.birTeal : AppColors.kuningEmas,
                         ),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    siswa.namaLengkap,
+                    widget.siswa.namaLengkap,
                     style: AppTextStyles.heading2,
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'NISN: ${siswa.nisn} • ${siswa.kelasNama}',
+                    'NISN: ${widget.siswa.nisn} • ${widget.siswa.kelasNama}',
                     style: AppTextStyles.bodyMedium.copyWith(color: AppColors.textMuted),
                   ),
                 ],
@@ -70,9 +98,38 @@ class SiswaRiwayatPage extends StatelessWidget {
               style: AppTextStyles.heading3,
             ),
             const SizedBox(height: 16),
-            // Dummy List Riwayat
-            _buildRiwayatCard('Literasi Awal', 85.0, DateTime.now().subtract(const Duration(days: 1))),
-            _buildRiwayatCard('Numerasi Dasar', 78.5, DateTime.now().subtract(const Duration(days: 15))),
+            FutureBuilder<List<Map<String, dynamic>>>(
+              future: _riwayatFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                
+                final data = snapshot.data ?? [];
+                
+                if (data.isEmpty) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: Text('Belum ada riwayat ujian.', style: TextStyle(color: AppColors.textMuted)),
+                    ),
+                  );
+                }
+
+                return Column(
+                  children: data.map((item) {
+                    final phase = item['phase']?.toString() ?? 'Asesmen';
+                    final scoreNum = item['score'];
+                    final score = scoreNum is num ? scoreNum.toDouble() : 0.0;
+                    final completedAt = item['completed_at'] != null 
+                        ? DateTime.parse(item['completed_at'].toString()) 
+                        : DateTime.now();
+
+                    return _buildRiwayatCard(phase, score, completedAt);
+                  }).toList(),
+                );
+              },
+            ),
           ],
         ),
       ),

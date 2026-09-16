@@ -1,71 +1,64 @@
 class IntervensiModel {
   final String id;
-  final String siswaNama;
-  final String nisn;
-  final String kategori; // e.g. "Membaca Suku Kata", "Penjumlahan Dasar"
-  final String tingkatRisiko; // "Tinggi", "Sedang", "Rendah"
-  final String rekomendasi;
-  final bool isSelesai;
+  final String phase;
+  final String kondisiAwal;
+  final String upayaDilakukan;
+  final String perubahanSignifikan;
+  final String alasanBermakna;
+  final DateTime createdAt;
+  final List<String> tags;
 
   const IntervensiModel({
     required this.id,
-    required this.siswaNama,
-    required this.nisn,
-    required this.kategori,
-    required this.tingkatRisiko,
-    required this.rekomendasi,
-    this.isSelesai = false,
+    required this.phase,
+    required this.kondisiAwal,
+    required this.upayaDilakukan,
+    required this.perubahanSignifikan,
+    required this.alasanBermakna,
+    required this.createdAt,
+    this.tags = const [],
   });
+}
 
-  IntervensiModel copyWith({
-    String? id,
-    String? siswaNama,
-    String? nisn,
-    String? kategori,
-    String? tingkatRisiko,
-    String? rekomendasi,
-    bool? isSelesai,
-  }) {
-    return IntervensiModel(
-      id: id ?? this.id,
-      siswaNama: siswaNama ?? this.siswaNama,
-      nisn: nisn ?? this.nisn,
-      kategori: kategori ?? this.kategori,
-      tingkatRisiko: tingkatRisiko ?? this.tingkatRisiko,
-      rekomendasi: rekomendasi ?? this.rekomendasi,
-      isSelesai: isSelesai ?? this.isSelesai,
-    );
-  }
+class ActiveStageModel {
+  final String id;
+  final String phase;
+  final bool isSubmittedByMe;
+
+  const ActiveStageModel({
+    required this.id,
+    required this.phase,
+    required this.isSubmittedByMe,
+  });
 }
 
 class IntervensiState {
-  final List<IntervensiModel> listIntervensi;
-  final String filterKategori;
+  final List<IntervensiModel> history;
+  final List<ActiveStageModel> activeStages;
   final bool isLoading;
+  final bool isSubmitting;
   final String? error;
 
   const IntervensiState({
-    this.listIntervensi = const [],
-    this.filterKategori = 'Semua',
+    this.history = const [],
+    this.activeStages = const [],
     this.isLoading = false,
+    this.isSubmitting = false,
     this.error,
   });
 
-  List<IntervensiModel> get filteredList {
-    if (filterKategori == 'Semua') return listIntervensi;
-    return listIntervensi.where((i) => i.kategori == filterKategori).toList();
-  }
-
   IntervensiState copyWith({
-    List<IntervensiModel>? listIntervensi,
-    String? filterKategori,
+    List<IntervensiModel>? history,
+    List<ActiveStageModel>? activeStages,
     bool? isLoading,
+    bool? isSubmitting,
     String? error,
   }) {
     return IntervensiState(
-      listIntervensi: listIntervensi ?? this.listIntervensi,
-      filterKategori: filterKategori ?? this.filterKategori,
+      history: history ?? this.history,
+      activeStages: activeStages ?? this.activeStages,
       isLoading: isLoading ?? this.isLoading,
+      isSubmitting: isSubmitting ?? this.isSubmitting,
       error: error,
     );
   }

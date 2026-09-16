@@ -1,4 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/supabase/supabase_client.dart';
+import '../auth/auth_provider.dart';
 import 'kelas_state.dart';
 
 part 'kelas_provider.g.dart';
@@ -12,39 +15,77 @@ class KelasNotifier extends _$KelasNotifier {
   }
 
   Future<void> _fetchKelas() async {
-
     try {
-      // Dummy data for MVP until database sync is ready
-      await Future.delayed(const Duration(seconds: 1));
+      final client = SupabaseConfig.client;
 
-      final dummyKelas = [
-        KelasModel(
-          id: 'k1',
-          nama: 'Kelas 1A',
-          jumlahSiswa: 30,
-          jumlahSelesai: 28,
-          statusSesi: 'Selesai',
-          terakhirSinkron: DateTime.now().subtract(const Duration(hours: 2)),
-        ),
-        KelasModel(
-          id: 'k2',
-          nama: 'Kelas 2B',
-          jumlahSiswa: 28,
-          jumlahSelesai: 0,
-          statusSesi: 'Belum Dimulai',
-          terakhirSinkron: DateTime.now().subtract(const Duration(days: 1)),
-        ),
-        KelasModel(
-          id: 'k3',
-          nama: 'Kelas 3C',
-          jumlahSiswa: 32,
-          jumlahSelesai: 15,
-          statusSesi: 'Berjalan',
-          terakhirSinkron: DateTime.now().subtract(const Duration(minutes: 30)),
-        ),
-      ];
+      // Ambil teacher session (optional, RLS otomatis filter berdasarkan jwt)
+      final teacherSession = await Auth.getTeacherSession();
+      if (teacherSession == null) {
+        throw Exception('Sesi guru tidak ditemukan');
+      }
 
-      state = state.copyWith(isLoading: false, kelas: dummyKelas);
+      // 1. Fetch kelas
+      final classesRes = await client.from('classes').select('id, name, grade').order('name');
+      
+      // 2. Fetch students untuk hitung jumlah
+      final studentsRes = await client.from('students').select('id, class_id');
+      
+      // 3. Fetch assessment sessions untuk hitung yang selesai
+      final sessionsRes = await client
+          .from('assessment_sessions')
+          .select('student_id, status, synced_at')
+          .eq('status', 'completed');
+
+      final realKelas = <KelasModel>[];
+
+      for (var c in classesRes) {
+        final classId = c['id'].toString();
+        
+        // Cari siswa di kelas ini
+        final studentsInClass = studentsRes.where((s) => s['class_id'] == classId).toList();
+        final jumlahSiswa = studentsInClass.length;
+
+        // Cari sesi selesai untuk siswa-siswa di kelas ini
+        final studentIdsInClass = studentsInClass.map((s) => s['id']).toSet();
+        
+        final completedInClass = sessionsRes.where((s) {
+           return studentIdsInClass.contains(s['student_id']);
+        }).toList();
+
+        // Hitung unik student yang selesai
+        final uniqueCompleted = completedInClass.map((s) => s['student_id']).toSet().length;
+
+        String statusSesi = 'Belum Dimulai';
+        if (uniqueCompleted > 0) {
+           if (uniqueCompleted >= jumlahSiswa && jumlahSiswa > 0) {
+             statusSesi = 'Selesai';
+           } else {
+             statusSesi = 'Berjalan';
+           }
+        }
+
+        // Cari synced_at terakhir
+        DateTime? lastSync;
+        for (var s in completedInClass) {
+           if (s['synced_at'] != null) {
+             final dt = DateTime.parse(s['synced_at'].toString());
+             if (lastSync == null || dt.isAfter(lastSync)) {
+               lastSync = dt;
+             }
+           }
+        }
+
+        realKelas.add(KelasModel(
+          id: classId,
+          nama: c['name'].toString(),
+          jumlahSiswa: jumlahSiswa,
+          jumlahSelesai: uniqueCompleted,
+          statusSesi: statusSesi,
+          terakhirSinkron: lastSync,
+        ));
+      }
+
+      state = state.copyWith(isLoading: false, kelas: realKelas);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
@@ -58,14 +99,8 @@ class KelasNotifier extends _$KelasNotifier {
     state = state.copyWith(isSyncing: true, syncMessage: 'Memulai sinkronisasi...');
 
     try {
-      // Simulate sync process
-      await Future.delayed(const Duration(seconds: 1));
       state = state.copyWith(syncMessage: 'Menarik data terbaru dari server...');
-      await Future.delayed(const Duration(seconds: 1));
-      state = state.copyWith(syncMessage: 'Memperbarui database lokal...');
-      await Future.delayed(const Duration(seconds: 1));
-      
-      _fetchKelas(); // Refresh data setelah sinkronisasi
+      await _fetchKelas(); // Refresh data dari Supabase
       
       state = state.copyWith(isSyncing: false, syncMessage: 'Sinkronisasi berhasil.');
     } catch (e) {

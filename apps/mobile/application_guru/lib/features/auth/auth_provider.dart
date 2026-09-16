@@ -197,4 +197,18 @@ class Auth extends _$Auth {
       }
     }
   }
+
+  /// Mendapatkan data guru saat ini dari SecureStorage
+  static Future<Map<String, dynamic>?> getTeacherSession() async {
+    try {
+      final sessionStr = await readSecure(StorageKeys.teacherSession);
+      if (sessionStr != null) {
+        final sessionData = jsonDecode(sessionStr) as Map<String, dynamic>;
+        return sessionData['teacher'] as Map<String, dynamic>?;
+      }
+    } catch (e) {
+      log('[Auth] ERROR getTeacherSession: $e');
+    }
+    return null;
+  }
 }

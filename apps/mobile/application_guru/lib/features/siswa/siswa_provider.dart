@@ -1,4 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../core/supabase/supabase_client.dart';
 import 'siswa_state.dart';
 
 part 'siswa_provider.g.dart';
@@ -12,46 +14,72 @@ class SiswaNotifier extends _$SiswaNotifier {
   }
 
   Future<void> _fetchSiswa() async {
-
     try {
-      // Dummy data MVP
-      await Future.delayed(const Duration(seconds: 1));
+      final client = SupabaseConfig.client;
 
-      final dummySiswa = [
-        SiswaModel(
-          id: 's1',
-          nisn: '0012345678',
-          namaLengkap: 'Budi Santoso',
-          kelasId: 'k1',
-          kelasNama: 'Kelas 1A',
-          statusUjian: 'Selesai',
-          jenisKelamin: 'L',
-          terakhirUjian: DateTime.now().subtract(const Duration(days: 1)),
-          skorTerakhir: 85.0,
-        ),
-        SiswaModel(
-          id: 's2',
-          nisn: '0012345679',
-          namaLengkap: 'Siti Aminah',
-          kelasId: 'k1',
-          kelasNama: 'Kelas 1A',
-          statusUjian: 'Selesai',
-          jenisKelamin: 'P',
-          terakhirUjian: DateTime.now().subtract(const Duration(days: 1)),
-          skorTerakhir: 92.5,
-        ),
-        SiswaModel(
-          id: 's3',
-          nisn: '0012345680',
-          namaLengkap: 'Andi Setiawan',
-          kelasId: 'k2',
-          kelasNama: 'Kelas 2B',
-          statusUjian: 'Belum Ujian',
-          jenisKelamin: 'L',
-        ),
-      ];
+      // 1. Ambil data siswa dan join dengan kelas
+      final studentsRes = await client
+          .from('students')
+          .select('id, nisn, full_name, gender, class_id, classes(name)')
+          .order('full_name');
 
-      state = state.copyWith(isLoading: false, semuaSiswa: dummySiswa);
+      // 2. Ambil data assessment_sessions untuk mendapatkan riwayat ujian terbaru
+      final sessionsRes = await client
+          .from('assessment_sessions')
+          .select('student_id, status, score, completed_at');
+
+      final realSiswa = <SiswaModel>[];
+
+      for (var s in studentsRes) {
+        final studentId = s['id'].toString();
+        final cl = s['classes'] as Map<String, dynamic>?;
+        
+        // Cari sesi milik siswa ini
+        final studentSessions = sessionsRes.where((ss) => ss['student_id'] == studentId).toList();
+        
+        String statusUjian = 'Belum Ujian';
+        DateTime? terakhirUjian;
+        double? skorTerakhir;
+
+        if (studentSessions.isNotEmpty) {
+          // Sort by completed_at descending (atau anggap saja kita ambil yang completed)
+          final completed = studentSessions.where((ss) => ss['status'] == 'completed').toList();
+          
+          if (completed.isNotEmpty) {
+             statusUjian = 'Selesai';
+             // Cari yang paling baru
+             completed.sort((a, b) {
+               final da = a['completed_at'] != null ? DateTime.parse(a['completed_at'].toString()) : DateTime.fromMillisecondsSinceEpoch(0);
+               final db = b['completed_at'] != null ? DateTime.parse(b['completed_at'].toString()) : DateTime.fromMillisecondsSinceEpoch(0);
+               return db.compareTo(da); // descending
+             });
+             
+             final latest = completed.first;
+             if (latest['completed_at'] != null) {
+               terakhirUjian = DateTime.parse(latest['completed_at'].toString());
+             }
+             if (latest['score'] != null) {
+               skorTerakhir = (latest['score'] as num).toDouble();
+             }
+          } else {
+             statusUjian = 'Sedang Ujian'; // Ada sesi tapi belum selesai
+          }
+        }
+
+        realSiswa.add(SiswaModel(
+          id: studentId,
+          nisn: s['nisn']?.toString() ?? '-',
+          namaLengkap: s['full_name']?.toString() ?? 'Tanpa Nama',
+          kelasId: s['class_id']?.toString() ?? '',
+          kelasNama: cl?['name']?.toString() ?? 'Belum ada kelas',
+          statusUjian: statusUjian,
+          jenisKelamin: s['gender']?.toString() ?? '-',
+          terakhirUjian: terakhirUjian,
+          skorTerakhir: skorTerakhir,
+        ));
+      }
+
+      state = state.copyWith(isLoading: false, semuaSiswa: realSiswa);
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
