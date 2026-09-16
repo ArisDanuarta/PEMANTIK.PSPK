@@ -4,6 +4,7 @@ import 'package:synchronized/synchronized.dart';
 /// Singleton FlutterSecureStorage untuk dipakai di seluruh aplikasi guru.
 const _secureStorage = FlutterSecureStorage(
   aOptions: AndroidOptions(
+    encryptedSharedPreferences: true,
     resetOnError: true,
   ),
 );

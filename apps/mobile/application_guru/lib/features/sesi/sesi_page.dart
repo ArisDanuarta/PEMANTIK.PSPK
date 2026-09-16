@@ -8,6 +8,8 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
+import 'services/sync_service.dart';
+import 'package:uuid/uuid.dart';
 
 class SesiPage extends ConsumerStatefulWidget {
   const SesiPage({super.key});
@@ -83,6 +85,14 @@ class _SesiPageState extends ConsumerState<SesiPage> {
           children: [
             _buildServerStatusCard(isServerAktif, serverIpAsync),
             const SizedBox(height: 32),
+            if (!isServerAktif) ...[
+              const SectionHeader(title: 'Persiapan Sinkronisasi'),
+              const SizedBox(height: 4),
+              Text('Unduh data siswa dan soal sebelum memulai server', style: AppTextStyles.bodySmall),
+              const SizedBox(height: 16),
+              _buildSyncCard(),
+              const SizedBox(height: 32),
+            ],
             const SectionHeader(title: 'Live Monitor Siswa'),
             const SizedBox(height: 4),
             Text('Memantau siswa yang mengumpulkan jawaban', style: AppTextStyles.bodySmall),
@@ -216,6 +226,88 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         child: Center(
           child: Text('Nyalakan server untuk memantau siswa.', style: AppTextStyles.bodyMedium),
         ),
+      ),
+    );
+  }
+
+  Widget _buildSyncCard() {
+    final syncState = ref.watch(syncServiceProvider);
+    
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (syncState.error != null)
+              Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding: const EdgeInsets.all(12),
+                color: Colors.red.shade50,
+                child: Text(syncState.error!, style: const TextStyle(color: Colors.red)),
+              ),
+            if (syncState.isSyncing) ...[
+              LinearProgressIndicator(value: syncState.progress),
+              const SizedBox(height: 8),
+              Text(syncState.message, style: AppTextStyles.bodySmall, textAlign: TextAlign.center),
+            ] else ...[
+              const Text('Pastikan HP terhubung ke internet saat melakukan sinkronisasi.'),
+              const SizedBox(height: 16),
+              ElevatedButton.icon(
+                icon: const Icon(Icons.sync),
+                label: const Text('Mulai Sinkronisasi Data'),
+                onPressed: () {
+                  _showSyncDialog(context);
+                },
+              ),
+              if (syncState.progress == 1.0)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8.0),
+                  child: Text('Sinkronisasi terakhir berhasil.', style: TextStyle(color: Colors.green), textAlign: TextAlign.center),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showSyncDialog(BuildContext context) {
+    // Sebagai MVP, kita gunakan form sederhana (tanpa dropdown dinamis Supabase dulu)
+    // agar sinkronisasi bisa langsung dites.
+    final kelasIdCtrl = TextEditingController(text: 'c0b89b43-xxxx');
+    final paketIdCtrl = TextEditingController(text: 'pkg-xxxx');
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Data Sinkronisasi'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Masukkan ID Kelas dan Paket Soal (MVP Hardcode test)'),
+            TextField(controller: kelasIdCtrl, decoration: const InputDecoration(labelText: 'Kelas ID')),
+            TextField(controller: paketIdCtrl, decoration: const InputDecoration(labelText: 'Paket ID')),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              final sesiId = const Uuid().v4();
+              ref.read(syncServiceProvider.notifier).syncSesiOffline(
+                sesiId: sesiId,
+                kelasId: kelasIdCtrl.text,
+                kelasNama: 'Kelas Testing',
+                paketId: paketIdCtrl.text,
+                paketNama: 'Paket Soal Testing',
+                faseUjian: 'Ujian Akhir Semester',
+              );
+            },
+            child: const Text('Sinkron'),
+          ),
+        ],
       ),
     );
   }
