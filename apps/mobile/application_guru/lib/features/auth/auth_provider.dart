@@ -22,11 +22,7 @@ class AuthState {
     this.isAuthenticated = false,
   });
 
-  AuthState copyWith({
-    bool? isLoading,
-    String? error,
-    bool? isAuthenticated,
-  }) {
+  AuthState copyWith({bool? isLoading, String? error, bool? isAuthenticated}) {
     return AuthState(
       isLoading: isLoading ?? this.isLoading,
       error: error ?? this.error,
@@ -50,8 +46,9 @@ class Auth extends _$Auth {
   /// Cek auth awal — dipanggil dari _AppEntry di main.dart.
   Future<bool> checkInitialAuth() async {
     try {
-      final sessionStr = await readSecure(StorageKeys.teacherSession)
-          .timeout(const Duration(seconds: 3));
+      final sessionStr = await readSecure(
+        StorageKeys.teacherSession,
+      ).timeout(const Duration(seconds: 3));
 
       if (!_mounted) return false;
 
@@ -78,11 +75,13 @@ class Auth extends _$Auth {
             body: {'username': username, 'password': password},
           )
           .timeout(
-        const Duration(seconds: 20),
-        onTimeout: () {
-          throw TimeoutException('Koneksi timeout. Pastikan internet stabil.');
-        },
-      );
+            const Duration(seconds: 20),
+            onTimeout: () {
+              throw TimeoutException(
+                'Koneksi timeout. Pastikan internet stabil.',
+              );
+            },
+          );
 
       if (!_mounted) return;
 
@@ -98,7 +97,7 @@ class Auth extends _$Auth {
         }
 
         final userId = sessionData['user']?['id'];
-        
+
         if (userId == null) {
           state = const AuthState(
             error: 'Gagal mendapatkan data user dari sesi.',
@@ -120,6 +119,17 @@ class Auth extends _$Auth {
         // Simpan token ke memory cache
         SupabaseConfig.setToken(sessionData['access_token']);
 
+        // Pulihkan sesi ke Supabase Auth agar PostgREST mengirimkan header otomatis
+        if (sessionData['refresh_token'] != null) {
+          try {
+            await Supabase.instance.client.auth.setSession(
+              sessionData['refresh_token'],
+            );
+          } catch (e) {
+            log('[Auth] Gagal merestore session ke Supabase Auth: $e');
+          }
+        }
+
         // Simpan profil + token ke SecureStorage HANYA DENGAN 1 WRITE (JSON)
         // Ini menghindari 4 kali sequential writes yang menyebabkan ANR (Signal 3)
         // dan dibungkus lock agar thread-safe
@@ -128,6 +138,10 @@ class Auth extends _$Auth {
 
         final combined = jsonEncode({
           'access_token': sessionData['access_token'],
+          'refresh_token': sessionData['refresh_token'],
+          'expires_at':
+              DateTime.now().millisecondsSinceEpoch +
+              ((sessionData['expires_in'] ?? 3600) as num).toInt() * 1000,
           'teacher': teacherMap,
         });
 
@@ -137,13 +151,13 @@ class Auth extends _$Auth {
 
         if (!_mounted) return;
         state = const AuthState(isAuthenticated: true);
-
       } else {
-        final errorMsg = response.data?['error'] ?? 'Login gagal. Periksa username dan password Anda.';
+        final errorMsg =
+            response.data?['error'] ??
+            'Login gagal. Periksa username dan password Anda.';
         if (!_mounted) return;
         state = AuthState(error: errorMsg);
       }
-
     } on TimeoutException catch (e) {
       if (!_mounted) return;
       log('[Auth] TIMEOUT LOGIN: $e');
@@ -154,20 +168,26 @@ class Auth extends _$Auth {
       if (!_mounted) return;
       log('[Auth] ERROR LOGIN: $e');
 
-      String errorMsg = 'Terjadi kesalahan jaringan. Pastikan perangkat terhubung internet.';
+      String errorMsg =
+          'Terjadi kesalahan jaringan. Pastikan perangkat terhubung internet.';
 
       if (e is FunctionsHttpException) {
         if (e.status == 404) {
-          errorMsg = 'Sistem sedang dalam pemeliharaan (Fungsi belum tersedia). Hubungi administrator.';
+          errorMsg =
+              'Sistem sedang dalam pemeliharaan (Fungsi belum tersedia). Hubungi administrator.';
         } else {
-          errorMsg = 'Terjadi kesalahan server (Kode: ${e.status}). Silakan coba lagi.';
+          errorMsg =
+              'Terjadi kesalahan server (Kode: ${e.status}). Silakan coba lagi.';
         }
-      } else if (e.toString().contains('FunctionException') || e.toString().toLowerCase().contains('error')) {
+      } else if (e.toString().contains('FunctionException') ||
+          e.toString().toLowerCase().contains('error')) {
         try {
           final errorStr = e.toString().toLowerCase();
-          if (errorStr.contains('tidak ditemukan') || errorStr.contains('tidak terdaftar')) {
+          if (errorStr.contains('tidak ditemukan') ||
+              errorStr.contains('tidak terdaftar')) {
             errorMsg = 'Username tidak terdaftar atau akun dinonaktifkan.';
-          } else if (errorStr.contains('password salah') || errorStr.contains('invalid login credentials')) {
+          } else if (errorStr.contains('password salah') ||
+              errorStr.contains('invalid login credentials')) {
             errorMsg = 'Password salah. Silakan coba lagi.';
           } else {
             errorMsg = 'Login ditolak oleh server. Periksa kembali data Anda.';

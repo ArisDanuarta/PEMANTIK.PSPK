@@ -11,6 +11,7 @@ import 'widgets/kpi_summary_row.dart';
 import 'widgets/demographics_section.dart';
 import 'widgets/recent_sessions_list.dart';
 import 'widgets/assessment_timeline.dart';
+import '../profile/profile_page.dart';
 
 /// Halaman utama Dashboard Guru.
 class DashboardPage extends ConsumerWidget {
@@ -36,6 +37,18 @@ class DashboardPage extends ConsumerWidget {
                 style: AppTextStyles.heading2.copyWith(color: Colors.white),
               ),
             ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.settings, color: Colors.white),
+                tooltip: 'Pengaturan Profil',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ProfilePage()),
+                  );
+                },
+              ),
+            ],
           ),
 
           // ── Content ────────────────────────────────────────────────────────
