@@ -52,7 +52,7 @@ class IntervensiPage extends ConsumerWidget {
           title: 'Gagal Memuat Data',
           description: state.error!,
           actionLabel: 'Coba Lagi',
-          onAction: () => ref.read(intervensiProvider.notifier).build(),
+          onAction: () => ref.invalidate(intervensiProvider),
         ),
       );
     }

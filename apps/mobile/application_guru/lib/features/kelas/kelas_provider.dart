@@ -7,12 +7,11 @@ part 'kelas_provider.g.dart';
 class KelasNotifier extends _$KelasNotifier {
   @override
   KelasState build() {
-    _fetchKelas();
+    Future.microtask(() => _fetchKelas());
     return const KelasState(isLoading: true);
   }
 
   Future<void> _fetchKelas() async {
-    state = state.copyWith(isLoading: true, error: null);
 
     try {
       // Dummy data for MVP until database sync is ready

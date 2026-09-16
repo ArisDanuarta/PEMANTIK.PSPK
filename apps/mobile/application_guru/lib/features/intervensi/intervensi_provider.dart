@@ -7,12 +7,11 @@ part 'intervensi_provider.g.dart';
 class IntervensiNotifier extends _$IntervensiNotifier {
   @override
   IntervensiState build() {
-    _fetchIntervensi();
+    Future.microtask(() => _fetchIntervensi());
     return const IntervensiState(isLoading: true);
   }
 
   Future<void> _fetchIntervensi() async {
-    state = state.copyWith(isLoading: true, error: null);
 
     try {
       // Dummy data MVP

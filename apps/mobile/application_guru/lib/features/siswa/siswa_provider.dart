@@ -7,12 +7,11 @@ part 'siswa_provider.g.dart';
 class SiswaNotifier extends _$SiswaNotifier {
   @override
   SiswaState build() {
-    _fetchSiswa();
+    Future.microtask(() => _fetchSiswa());
     return const SiswaState(isLoading: true);
   }
 
   Future<void> _fetchSiswa() async {
-    state = state.copyWith(isLoading: true, error: null);
 
     try {
       // Dummy data MVP

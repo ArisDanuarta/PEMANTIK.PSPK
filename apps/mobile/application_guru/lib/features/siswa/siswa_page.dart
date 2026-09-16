@@ -64,7 +64,7 @@ class SiswaPage extends ConsumerWidget {
           title: 'Gagal Memuat Siswa',
           description: state.error!,
           actionLabel: 'Coba Lagi',
-          onAction: () => ref.read(siswaProvider.notifier).build(), // trigger rebuild
+          onAction: () => ref.invalidate(siswaProvider),
         ),
       );
     }

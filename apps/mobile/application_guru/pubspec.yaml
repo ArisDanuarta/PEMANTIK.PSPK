@@ -23,12 +23,10 @@ dependencies:
 
   # Supabase & Auth
   supabase_flutter: ^2.15.0
-  flutter_secure_storage: ^10.3.1
   flutter_dotenv: ^6.0.1
 
   # Local Database (Offline-first)
   drift: ^2.34.0
-  sqlite3_flutter_libs: ^0.6.0+eol
   path_provider: ^2.1.6
   path: ^1.9.1
 
@@ -56,6 +54,9 @@ dependencies:
   permission_handler: 11.3.1
   fl_chart: ^1.2.0
   synchronized: ^3.4.2
+  sqflite: ^2.4.4
+  drift_sqflite: ^2.0.1
+  shared_preferences: ^2.5.5
 
 dev_dependencies:
   flutter_test:

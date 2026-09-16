@@ -70,7 +70,7 @@ class KelasPage extends ConsumerWidget {
           title: 'Gagal Memuat Kelas',
           description: state.error!,
           actionLabel: 'Coba Lagi',
-          onAction: () => ref.read(kelasProvider.notifier).build(), // trigger rebuild
+          onAction: () => ref.invalidate(kelasProvider),
         ),
       );
     }

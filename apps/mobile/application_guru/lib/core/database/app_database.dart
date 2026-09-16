@@ -1,9 +1,6 @@
-import 'dart:io';
 import 'package:drift/drift.dart';
-import 'package:drift/native.dart';
+import 'package:drift_sqflite/drift_sqflite.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:path/path.dart' as p;
 
 import 'tables/sesi_table.dart';
 import 'tables/soal_offline_table.dart';
@@ -48,9 +45,10 @@ class AppDatabase extends _$AppDatabase {
 
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'guru_offline.sqlite'));
-    return NativeDatabase(file);
+    return SqfliteQueryExecutor.inDatabaseFolder(
+      path: 'guru_offline.sqlite',
+      logStatements: true,
+    );
   });
 }
 

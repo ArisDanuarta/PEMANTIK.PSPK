@@ -1,29 +1,24 @@
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
-/// Singleton FlutterSecureStorage untuk dipakai di seluruh aplikasi guru.
-const _secureStorage = FlutterSecureStorage(
-  aOptions: AndroidOptions(
-    encryptedSharedPreferences: true,
-    resetOnError: true,
-  ),
-);
+/// Menggunakan SharedPreferences untuk menghindari bug native Keystore di beberapa HP Android (misal Realme RMX2061).
+final _prefs = SharedPreferencesAsync();
 
 final _storageLock = Lock();
 
-/// Menulis data ke secure storage dengan lock untuk mencegah concurrent Keystore operations
+/// Menulis data ke storage dengan lock
 Future<void> writeSecure(String key, String value) {
-  return _storageLock.synchronized(() => _secureStorage.write(key: key, value: value));
+  return _storageLock.synchronized(() => _prefs.setString(key, value));
 }
 
-/// Membaca data dari secure storage dengan lock
+/// Membaca data dari storage dengan lock
 Future<String?> readSecure(String key) {
-  return _storageLock.synchronized(() => _secureStorage.read(key: key));
+  return _storageLock.synchronized(() => _prefs.getString(key));
 }
 
-/// Menghapus semua data dari secure storage dengan lock
+/// Menghapus semua data dari storage dengan lock
 Future<void> deleteAllSecure() {
-  return _storageLock.synchronized(() => _secureStorage.deleteAll());
+  return _storageLock.synchronized(() => _prefs.clear());
 }
 
 /// Key constants untuk menghindari typo saat baca/tulis token.

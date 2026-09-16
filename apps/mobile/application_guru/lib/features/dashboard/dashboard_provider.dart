@@ -9,12 +9,11 @@ part 'dashboard_provider.g.dart';
 class DashboardNotifier extends _$DashboardNotifier {
   @override
   DashboardState build() {
-    _fetchData();
-    return const DashboardState();
+    Future.microtask(() => _fetchData());
+    return const DashboardState(isLoading: true);
   }
 
   Future<void> _fetchData() async {
-    state = state.copyWith(isLoading: true, error: null);
 
     try {
       // Dummy data untuk MVP — akan diganti dengan Supabase query saat SyncService selesai
