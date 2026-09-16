@@ -15,14 +15,14 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
-  final _emailController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _isDialogShowing = false;
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _usernameController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -30,7 +30,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   void _handleLogin() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     ref.read(authProvider.notifier).login(
-          _emailController.text.trim(),
+          _usernameController.text.trim(),
           _passwordController.text,
         );
   }
@@ -115,17 +115,14 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           children: [
                             // Logo
                             Container(
-                              width: 52,
-                              height: 52,
+                              width: 800,
+                              height: 80,
                               decoration: BoxDecoration(
-                                color: AppColors.kuningEmas,
                                 borderRadius: BorderRadius.circular(14),
                               ),
-                              child: const Center(
-                                child: Text(
-                                  '🔥',
-                                  style: TextStyle(fontSize: 28),
-                                ),
+                              child: Image.asset(
+                                'assets/images/LOGO_PEMANTIK_PUTIH_KUNING.png',
+                                fit: BoxFit.contain,
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -179,37 +176,33 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Gunakan email dan password akun guru Anda.',
+                                'Gunakan username dan password akun guru Anda.',
                                 style: AppTextStyles.bodySmall.copyWith(
                                   color: AppColors.textMuted,
                                 ),
                               ),
                               const SizedBox(height: 28),
 
-                              // Email field
-                              _buildLabel('Email'),
+                              // Username field
+                              _buildLabel('Username'),
                               const SizedBox(height: 6),
                               TextFormField(
-                                controller: _emailController,
-                                keyboardType: TextInputType.emailAddress,
+                                controller: _usernameController,
                                 textInputAction: TextInputAction.next,
                                 autocorrect: false,
                                 enableSuggestions: false,
                                 style: AppTextStyles.bodyMedium,
                                 decoration: const InputDecoration(
-                                  hintText: 'guru@sekolah.id',
+                                  hintText: 'username',
                                   prefixIcon: Icon(
-                                    Icons.email_outlined,
+                                    Icons.person_outline,
                                     color: AppColors.textMuted,
                                     size: 20,
                                   ),
                                 ),
                                 validator: (v) {
                                   if (v == null || v.trim().isEmpty) {
-                                    return 'Email wajib diisi';
-                                  }
-                                  if (!v.contains('@')) {
-                                    return 'Format email tidak valid';
+                                    return 'Username wajib diisi';
                                   }
                                   return null;
                                 },

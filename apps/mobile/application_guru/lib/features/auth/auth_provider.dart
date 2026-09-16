@@ -65,14 +65,17 @@ class Auth extends _$Auth {
     return false;
   }
 
-  /// Login guru menggunakan email + password via Supabase Auth.
-  Future<void> login(String email, String password) async {
+  /// Login guru menggunakan username + password via Supabase Edge Function.
+  Future<void> login(String username, String password) async {
     if (!_mounted) return;
     state = const AuthState(isLoading: true);
 
     try {
-      final response = await SupabaseConfig.client.auth
-          .signInWithPassword(email: email, password: password)
+      final response = await SupabaseConfig.client.functions
+          .invoke(
+            'authenticate-teacher',
+            body: {'username': username, 'password': password},
+          )
           .timeout(
         const Duration(seconds: 20),
         onTimeout: () {
@@ -82,68 +85,81 @@ class Auth extends _$Auth {
 
       if (!_mounted) return;
 
-      final session = response.session;
-      final user = response.user;
+      if (response.status == 200) {
+        final data = response.data;
+        final sessionData = data['session'];
 
-      if (session == null || user == null) {
-        state = const AuthState(
-          error: 'Login gagal. Periksa email dan password Anda.',
+        if (sessionData == null || sessionData['access_token'] == null) {
+          state = const AuthState(
+            error: 'Respons server tidak valid. Hubungi administrator.',
+          );
+          return;
+        }
+
+        // Set session manually to Supabase Auth client
+        final session = await SupabaseConfig.client.auth.setSession(
+          sessionData['refresh_token'],
         );
-        return;
+        
+        final user = session.user;
+        if (user == null) {
+          state = const AuthState(
+            error: 'Gagal mengatur sesi login.',
+          );
+          return;
+        }
+
+        // Verifikasi bahwa user memiliki role teacher
+        final userData = await SupabaseConfig.client
+            .from('users')
+            .select('id, full_name, school_id, role')
+            .eq('id', user.id)
+            .maybeSingle();
+
+        if (!_mounted) return;
+
+        if (userData == null || userData['role'] != 'teacher') {
+          await SupabaseConfig.client.auth.signOut();
+          state = AuthState(
+            error: 'Akun ini bukan akun guru. Role: ${userData?['role'] ?? "tidak diketahui"}',
+          );
+          return;
+        }
+
+        // Simpan data ke SecureStorage
+        await secureStorage.write(
+          key: StorageKeys.teacherJwt,
+          value: sessionData['access_token'],
+        );
+        await secureStorage.write(
+          key: StorageKeys.teacherId,
+          value: userData['id'] as String,
+        );
+        await secureStorage.write(
+          key: StorageKeys.schoolId,
+          value: userData['school_id'] as String? ?? '',
+        );
+        await secureStorage.write(
+          key: StorageKeys.teacherName,
+          value: userData['full_name'] as String? ?? '',
+        );
+        // Save username instead of email
+        await secureStorage.write(
+          key: StorageKeys.teacherEmail, // We still use this key for simplicity, but it stores username
+          value: username,
+        );
+
+        log('[Auth] Login guru berhasil: ${userData['full_name']}');
+
+        if (!_mounted) return;
+        state = const AuthState(isAuthenticated: true);
+
+      } else {
+        final errorMsg = response.data?['error'] ?? 'Login gagal. Periksa username dan password Anda.';
+        if (!_mounted) return;
+        state = AuthState(error: errorMsg);
       }
 
-      // Verifikasi bahwa user memiliki role teacher
-      final userData = await SupabaseConfig.client
-          .from('users')
-          .select('id, full_name, school_id, role')
-          .eq('id', user.id)
-          .maybeSingle();
-
-      if (!_mounted) return;
-
-      if (userData == null) {
-        await SupabaseConfig.client.auth.signOut();
-        state = const AuthState(
-          error: 'Akun tidak ditemukan di sistem Pemantik.',
-        );
-        return;
-      }
-
-      final role = userData['role'] as String?;
-      if (role != 'teacher') {
-        await SupabaseConfig.client.auth.signOut();
-        state = AuthState(
-          error: 'Akun ini bukan akun guru. Role: ${role ?? "tidak diketahui"}',
-        );
-        return;
-      }
-
-      // Simpan data ke SecureStorage
-      await secureStorage.write(
-        key: StorageKeys.teacherJwt,
-        value: session.accessToken,
-      );
-      await secureStorage.write(
-        key: StorageKeys.teacherId,
-        value: userData['id'] as String,
-      );
-      await secureStorage.write(
-        key: StorageKeys.schoolId,
-        value: userData['school_id'] as String? ?? '',
-      );
-      await secureStorage.write(
-        key: StorageKeys.teacherName,
-        value: userData['full_name'] as String? ?? '',
-      );
-      await secureStorage.write(
-        key: StorageKeys.teacherEmail,
-        value: email,
-      );
-
-      log('[Auth] Login guru berhasil: ${userData['full_name']}');
-
-      if (!_mounted) return;
-      state = const AuthState(isAuthenticated: true);
     } on TimeoutException catch (e) {
       if (!_mounted) return;
       log('[Auth] TIMEOUT LOGIN: $e');
@@ -154,17 +170,19 @@ class Auth extends _$Auth {
       if (!_mounted) return;
       log('[Auth] ERROR LOGIN: $e');
 
-      String errorMsg =
-          'Terjadi kesalahan. Pastikan perangkat terhubung internet.';
+      String errorMsg = 'Terjadi kesalahan jaringan. Pastikan perangkat terhubung internet.';
 
-      final msg = e.toString().toLowerCase();
-      if (msg.contains('invalid login credentials') ||
-          msg.contains('invalid_credentials')) {
-        errorMsg = 'Email atau password salah.';
-      } else if (msg.contains('email not confirmed')) {
-        errorMsg = 'Email belum dikonfirmasi. Periksa inbox email Anda.';
-      } else if (msg.contains('network') || msg.contains('socket')) {
-        errorMsg = 'Tidak ada koneksi internet.';
+      if (e.toString().contains('FunctionException') || e.toString().contains('error')) {
+        try {
+          final errorStr = e.toString();
+          if (errorStr.contains('tidak ditemukan') || errorStr.contains('tidak terdaftar')) {
+            errorMsg = 'Username tidak terdaftar atau akun dinonaktifkan.';
+          } else if (errorStr.contains('Password salah')) {
+            errorMsg = 'Password salah. Silakan coba lagi.';
+          } else {
+            errorMsg = 'Login ditolak oleh server. Periksa kembali data Anda.';
+          }
+        } catch (_) {}
       }
 
       state = AuthState(error: errorMsg);
