@@ -8,6 +8,7 @@ import '../../shared/widgets/empty_state.dart';
 import 'intervensi_provider.dart';
 import 'intervensi_state.dart';
 import 'widgets/intervensi_card.dart';
+import 'widgets/filter_modal.dart';
 
 class IntervensiPage extends ConsumerWidget {
   const IntervensiPage({super.key});
@@ -25,15 +26,17 @@ class IntervensiPage extends ConsumerWidget {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.filter_list),
-            onPressed: () {
-              // TODO: Filter modal
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Filter kategori akan segera hadir')),
-              );
-            },
-          ),
+            IconButton(
+              icon: const Icon(Icons.filter_list),
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (context) => const FilterIntervensiModal(),
+                );
+              },
+            ),
         ],
       ),
       body: _buildBody(state, filteredList, ref),
