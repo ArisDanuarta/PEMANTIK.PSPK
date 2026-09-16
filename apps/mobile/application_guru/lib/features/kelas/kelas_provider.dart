@@ -24,16 +24,49 @@ class KelasNotifier extends _$KelasNotifier {
         throw Exception('Sesi guru tidak ditemukan');
       }
 
-      // 1. Fetch kelas
-      final classesRes = await client.from('classes').select('id, name, grade').order('name');
+      final teacherId = teacherSession['id']?.toString();
+      if (teacherId == null) {
+        throw Exception('ID Guru tidak valid');
+      }
+
+      // 1. Ambil daftar kelas yang diajar
+      final classTeachersRes = await client
+          .from('class_teachers')
+          .select('class_id')
+          .eq('teacher_id', teacherId);
       
-      // 2. Fetch students untuk hitung jumlah
-      final studentsRes = await client.from('students').select('id, class_id');
+      final List<String> classIds = [];
+      for (var row in classTeachersRes) {
+        if (row['class_id'] != null) {
+          classIds.add(row['class_id'].toString());
+        }
+      }
+
+      if (classIds.isEmpty) {
+        state = state.copyWith(isLoading: false, kelas: []);
+        return;
+      }
+
+      // 2. Fetch kelas
+      final classesRes = await client
+          .from('classes')
+          .select('id, name, grade')
+          .inFilter('id', classIds)
+          .order('name');
       
-      // 3. Fetch assessment sessions untuk hitung yang selesai
-      final sessionsRes = await client
+      // 3. Fetch students untuk hitung jumlah
+      final studentsRes = await client
+          .from('students')
+          .select('id, class_id')
+          .inFilter('class_id', classIds);
+          
+      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
+      
+      // 4. Fetch assessment sessions untuk hitung yang selesai
+      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
           .from('assessment_sessions')
           .select('student_id, status, synced_at')
+          .inFilter('student_id', studentIds)
           .eq('status', 'completed');
 
       final realKelas = <KelasModel>[];

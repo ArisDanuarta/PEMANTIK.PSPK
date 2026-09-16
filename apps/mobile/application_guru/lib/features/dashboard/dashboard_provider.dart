@@ -25,18 +25,49 @@ class DashboardNotifier extends _$DashboardNotifier {
         throw Exception('Sesi guru tidak ditemukan');
       }
 
-      // 1. Hitung Total Kelas
+      final teacherId = teacherSession['id']?.toString();
+      if (teacherId == null) throw Exception('ID Guru tidak valid');
+
+      // 1. Ambil daftar kelas yang diajar oleh guru ini
+      final classTeachersRes = await client
+          .from('class_teachers')
+          .select('class_id')
+          .eq('teacher_id', teacherId);
+      
+      final List<String> classIds = [];
+      for (var row in classTeachersRes) {
+        if (row['class_id'] != null) {
+          classIds.add(row['class_id'].toString());
+        }
+      }
+
+      if (classIds.isEmpty) {
+        // Jika guru belum punya kelas, tampilkan data kosong
+        state = state.copyWith(
+          isLoading: false,
+          stats: DashboardStats(totalSiswa: 0, totalKelas: 0, siswaSelesaiUjian: 0, rataRataSkor: 0.0),
+          demographics: DemographicsData(lakiLaki: 0, perempuan: 0, umur: {}, ses: {}),
+          recentSessions: [],
+          timelineStages: [],
+        );
+        return;
+      }
+
+      // 2. Hitung Total Kelas (dari classIds)
       final countKelas = await client
           .from('classes')
-          .count();
+          .count()
+          .inFilter('id', classIds);
       final totalKelas = countKelas;
 
-      // 2. Data Siswa (untuk total dan demografi)
+      // 3. Data Siswa (hanya siswa di kelas guru ini)
       final studentsRes = await client
           .from('students')
-          .select('id, gender, birth_date, ses_score, ses_class');
+          .select('id, gender, birth_date, ses_score, ses_class')
+          .inFilter('class_id', classIds);
           
       final totalSiswa = studentsRes.length;
+      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
       
       int lakiLaki = 0;
       int perempuan = 0;
@@ -86,10 +117,11 @@ class DashboardNotifier extends _$DashboardNotifier {
         }
       }
 
-      // 3. Assessment Sessions (Siswa Selesai Ujian, Rata-rata Skor, Recent Sessions)
-      final sessionsRes = await client
+      // 4. Assessment Sessions (Siswa Selesai Ujian, Rata-rata Skor, Recent Sessions)
+      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
           .from('assessment_sessions')
-          .select('id, student_id, status, score, completed_at, phase, students(class_id, classes(name))')
+          .select('id, student_id, status, score, completed_at, phase, students!inner(class_id, classes(name))')
+          .inFilter('student_id', studentIds)
           .order('completed_at', ascending: false);
 
       final completedSessions = sessionsRes.where((s) => s['status'] == 'completed').toList();
@@ -121,7 +153,7 @@ class DashboardNotifier extends _$DashboardNotifier {
         ));
       }
 
-      // 4. Timeline Stage
+      // 5. Timeline Stage
       final stagesRes = await client
           .from('school_assessment_stages')
           .select()

@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/supabase/supabase_client.dart';
+import '../auth/auth_provider.dart';
 import 'siswa_state.dart';
 
 part 'siswa_provider.g.dart';
@@ -17,16 +18,48 @@ class SiswaNotifier extends _$SiswaNotifier {
     try {
       final client = SupabaseConfig.client;
 
-      // 1. Ambil data siswa dan join dengan kelas
+      final teacherSession = await Auth.getTeacherSession();
+      if (teacherSession == null) {
+        throw Exception('Sesi guru tidak ditemukan');
+      }
+
+      final teacherId = teacherSession['id']?.toString();
+      if (teacherId == null) {
+        throw Exception('ID Guru tidak valid');
+      }
+
+      // 1. Ambil daftar kelas yang diajar
+      final classTeachersRes = await client
+          .from('class_teachers')
+          .select('class_id')
+          .eq('teacher_id', teacherId);
+      
+      final List<String> classIds = [];
+      for (var row in classTeachersRes) {
+        if (row['class_id'] != null) {
+          classIds.add(row['class_id'].toString());
+        }
+      }
+
+      if (classIds.isEmpty) {
+        state = state.copyWith(isLoading: false, semuaSiswa: []);
+        return;
+      }
+
+      // 2. Fetch data siswa
       final studentsRes = await client
           .from('students')
-          .select('id, nisn, full_name, gender, class_id, classes(name)')
+          .select('id, nisn, full_name, class_id, gender, classes(name)')
+          .inFilter('class_id', classIds)
           .order('full_name');
-
-      // 2. Ambil data assessment_sessions untuk mendapatkan riwayat ujian terbaru
-      final sessionsRes = await client
+          
+      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
+      
+      // 3. Fetch assessment sessions
+      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
           .from('assessment_sessions')
-          .select('student_id, status, score, completed_at');
+          .select('student_id, status, score, completed_at')
+          .inFilter('student_id', studentIds);
 
       final realSiswa = <SiswaModel>[];
 
