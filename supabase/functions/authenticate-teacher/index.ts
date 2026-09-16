@@ -33,7 +33,7 @@ serve(async (req) => {
 
     const { data: userRecord, error: lookupError } = await adminClient
       .from("users")
-      .select("id, role, username, is_active")
+      .select("id, role, username, is_active, full_name, school_id")
       .eq("username", username.toLowerCase().trim())
       .single();
 
@@ -91,9 +91,17 @@ serve(async (req) => {
       .update({ last_login_at: new Date().toISOString() })
       .eq("id", userRecord.id);
 
-    // 5. Kembalikan session ke klien mobile (Flutter akan setSession dengan data ini)
+    // 5. Kembalikan session + profil guru ke klien mobile
     return new Response(
-      JSON.stringify({ session: signInData.session }),
+      JSON.stringify({
+        session: signInData.session,
+        teacher: {
+          id: userRecord.id,
+          full_name: userRecord.full_name ?? authData.user.email ?? '',
+          school_id: userRecord.school_id ?? null,
+          role: userRecord.role,
+        }
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
 

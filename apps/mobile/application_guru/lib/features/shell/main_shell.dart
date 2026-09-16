@@ -22,13 +22,26 @@ class MainShell extends ConsumerStatefulWidget {
 class _MainShellState extends ConsumerState<MainShell> {
   int _currentIndex = 0;
 
-  static const _pages = [
-    DashboardPage(),
-    KelasPage(),
-    SesiPage(),
-    SiswaPage(),
-    IntervensiPage(),
-  ];
+  /// Instans halaman dibuat SEKALI di initState — tidak di build().
+  /// Memanggil constructor di dalam build() menyebabkan widget baru dibuat
+  /// setiap rebuild, memicu infinite loop provider → rebuild → provider.
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages = const [
+      DashboardPage(),
+      KelasPage(),
+      SesiPage(),
+      SiswaPage(),
+      IntervensiPage(),
+    ];
+  }
+
+  void _onTabSelected(int index) {
+    setState(() => _currentIndex = index);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +49,8 @@ class _MainShellState extends ConsumerState<MainShell> {
     final isServerAktif = serverStatus.isActive;
 
     return Scaffold(
+      // IndexedStack: hanya halaman aktif yang dirender,
+      // halaman lain tetap 'hidup' (state terjaga) tapi tidak dirender.
       body: IndexedStack(
         index: _currentIndex,
         children: _pages,
@@ -46,9 +61,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         ),
         child: NavigationBar(
           selectedIndex: _currentIndex,
-          onDestinationSelected: (index) {
-            setState(() => _currentIndex = index);
-          },
+          onDestinationSelected: _onTabSelected,
           backgroundColor: AppColors.surface,
           indicatorColor: AppColors.birNavyMuda,
           height: 72,

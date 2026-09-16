@@ -106,55 +106,39 @@ class Auth extends _$Auth {
           return;
         }
 
-        // Karena Supabase diinisialisasi dengan accessToken callback,
-        // kita tidak boleh menggunakan supabase.auth.setSession() secara manual.
-        // Cukup simpan token ke secureStorage, dan client otomatis menggunakannya.
-        await secureStorage.write(
-          key: StorageKeys.teacherJwt,
-          value: sessionData['access_token'],
-        );
+        // Edge function sudah memvalidasi role + is_active.
+        // Ambil data profil dari response (tidak perlu query Supabase ke-2).
+        final teacherData = data['teacher'] as Map<String, dynamic>?;
 
-        // Verifikasi bahwa user memiliki role teacher
-        final userData = await SupabaseConfig.client
-            .from('users')
-            .select('id, full_name, school_id, role')
-            .eq('id', userId)
-            .maybeSingle();
-
-        if (!_mounted) return;
-
-        if (userData == null || userData['role'] != 'teacher') {
-          await secureStorage.deleteAll();
-          state = AuthState(
-            error: 'Akun ini bukan akun guru. Role: ${userData?['role'] ?? "tidak diketahui"}',
+        if (teacherData == null) {
+          state = const AuthState(
+            error: 'Respons server tidak mengandung data profil guru.',
           );
           return;
         }
 
-        // Simpan data ke SecureStorage
-        await secureStorage.write(
-          key: StorageKeys.teacherJwt,
-          value: sessionData['access_token'],
-        );
+        // Simpan token ke memory cache DAN ke storage via SupabaseConfig.setToken().
+        await SupabaseConfig.setToken(sessionData['access_token']);
+
+        // Simpan profil ke SecureStorage (4 write concurrent-safe karena dilakukan sequential)
         await secureStorage.write(
           key: StorageKeys.teacherId,
-          value: userData['id'] as String,
+          value: teacherData['id'] as String? ?? '',
         );
         await secureStorage.write(
           key: StorageKeys.schoolId,
-          value: userData['school_id'] as String? ?? '',
+          value: teacherData['school_id'] as String? ?? '',
         );
         await secureStorage.write(
           key: StorageKeys.teacherName,
-          value: userData['full_name'] as String? ?? '',
+          value: teacherData['full_name'] as String? ?? '',
         );
-        // Save username instead of email
         await secureStorage.write(
-          key: StorageKeys.teacherEmail, // We still use this key for simplicity, but it stores username
+          key: StorageKeys.teacherEmail,
           value: username,
         );
 
-        log('[Auth] Login guru berhasil: ${userData['full_name']}');
+        log('[Auth] Login guru berhasil: ${teacherData['full_name']}');
 
         if (!_mounted) return;
         state = const AuthState(isAuthenticated: true);
@@ -203,7 +187,8 @@ class Auth extends _$Auth {
   /// Logout: hapus semua data sesi + clear database lokal.
   Future<void> logout() async {
     try {
-      await secureStorage.deleteAll();
+      // clearToken() menghapus dari memori DAN dari secureStorage sekaligus
+      await SupabaseConfig.clearToken();
 
       final db = ref.read(databaseProvider);
       await db.clearAllData();

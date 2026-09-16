@@ -1,7 +1,6 @@
 import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../core/storage/secure_storage.dart';
 import 'dashboard_state.dart';
 
 part 'dashboard_provider.g.dart';
@@ -18,21 +17,8 @@ class DashboardNotifier extends _$DashboardNotifier {
     state = state.copyWith(isLoading: true, error: null);
 
     try {
-      final teacherId = await secureStorage.read(key: StorageKeys.teacherId);
-      final schoolId = await secureStorage.read(key: StorageKeys.schoolId);
-
-      if (teacherId == null || schoolId == null) {
-        throw Exception('Data sesi guru tidak lengkap. Silakan relogin.');
-      }
-
-      // Fetch 1: Stats & Demographics - Panggil Edge Function/RPC atau kueri manual
-      // Untuk MVP kita ambil dari RPC `get_teacher_dashboard_stats`
-      // atau kueri manual jika RPC belum ada.
-      
-      // Karena ini mockup / MVP awal, kita isi dengan data dummy 
-      // sampai backend Supabase selesai di setup
-      
-      await Future.delayed(const Duration(seconds: 1)); // Simulasi network
+      // Dummy data untuk MVP — akan diganti dengan Supabase query saat SyncService selesai
+      await Future.delayed(const Duration(milliseconds: 800)); // Simulasi network
 
       final dummyStats = DashboardStats(
         totalSiswa: 120,
