@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../storage/secure_storage.dart';
@@ -17,9 +17,15 @@ class SupabaseConfig {
       url: supabaseUrl,
       publishableKey: supabaseAnonKey,
       accessToken: () async {
-        final token = await const FlutterSecureStorage()
-          .read(key: StorageKeys.teacherJwt);
-        return token; // null → fallback ke anon key
+        try {
+          final token = await secureStorage
+              .read(key: StorageKeys.teacherJwt)
+              .timeout(const Duration(seconds: 3));
+          return token; // null → fallback ke anon key
+        } catch (e) {
+          debugPrint('[Supabase] Error reading token: $e');
+          return null;
+        }
       },
     );
   }

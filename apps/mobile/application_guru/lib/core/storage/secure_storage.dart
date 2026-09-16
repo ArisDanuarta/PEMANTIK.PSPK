@@ -1,7 +1,11 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Singleton FlutterSecureStorage untuk dipakai di seluruh aplikasi guru.
-const secureStorage = FlutterSecureStorage();
+const secureStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(
+    resetOnError: true,
+  ),
+);
 
 /// Key constants untuk menghindari typo saat baca/tulis token.
 class StorageKeys {

@@ -54,7 +54,11 @@ class _SesiPageState extends ConsumerState<SesiPage> {
   Widget build(BuildContext context) {
     final serverStatus = ref.watch(serverStatusProvider);
     final isServerAktif = serverStatus.isActive;
-    final serverIpAsync = ref.watch(serverIpProvider);
+    // Hanya ambil IP saat server aktif agar tidak memicu NetworkInterface.list()
+    // di awal startup yang bisa menyebabkan crash saat permission belum siap.
+    final serverIpAsync = isServerAktif
+        ? ref.watch(serverIpProvider)
+        : const AsyncValue<String?>.data(null);
 
     return Scaffold(
       appBar: AppBar(
