@@ -38,6 +38,21 @@ class DashboardPage extends ConsumerWidget {
               ),
             ),
             actions: [
+              // Tombol Refresh Data
+              IconButton(
+                icon: const Icon(Icons.refresh, color: Colors.white),
+                tooltip: 'Refresh Data',
+                onPressed: () {
+                  ref.read(dashboardProvider.notifier).refresh();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Memuat ulang data...'),
+                      duration: Duration(seconds: 1),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.settings, color: Colors.white),
                 tooltip: 'Pengaturan Profil',

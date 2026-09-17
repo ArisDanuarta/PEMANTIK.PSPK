@@ -41,6 +41,23 @@ class KelasPage extends ConsumerWidget {
         backgroundColor: AppColors.birNavy,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          // Tombol Refresh Data
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: 'Refresh Data',
+            onPressed: () {
+              ref.invalidate(kelasProvider);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Memuat ulang data kelas...'),
+                  duration: Duration(seconds: 1),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -51,7 +68,14 @@ class KelasPage extends ConsumerWidget {
             },
           ),
           Expanded(
-            child: _buildBody(context, state, ref),
+            child: RefreshIndicator(
+              color: AppColors.birNavy,
+              onRefresh: () async {
+                ref.invalidate(kelasProvider);
+                await Future.delayed(const Duration(milliseconds: 800));
+              },
+              child: _buildBody(context, state, ref),
+            ),
           ),
         ],
       ),

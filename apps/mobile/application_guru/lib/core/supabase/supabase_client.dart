@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:developer';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,31 +7,37 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../storage/secure_storage.dart';
 
 /// Konfigurasi Supabase untuk aplikasi Guru.
+///
+/// ARSITEKTUR AUTH:
+/// - Kita menggunakan Supabase.initialize() TANPA accessToken callback.
+/// - Setelah login via Edge Function, kita panggil auth.setSession(refreshToken)
+///   agar Supabase Auth SDK mengelola session secara internal.
+/// - Dengan ini, auth.uid() di RLS bekerja normal karena ada auth session aktif.
 class SupabaseConfig {
   static final String supabaseUrl = dotenv.env['SUPABASE_URL'] ?? '';
   static final String supabaseAnonKey = dotenv.env['SUPABASE_ANON_KEY'] ?? '';
 
-  /// Token JWT yang di-cache di memori.
+  /// Token JWT yang di-cache di memori (untuk referensi, bukan untuk inject manual).
   static String? _cachedToken;
   static String? _cachedRefreshToken;
   static int? _cachedExpiresAt;
 
-  /// Update token di memory (dipanggil dari AuthProvider).
-  /// Kita tidak lagi write ke storage di sini, karena digabungkan
-  /// di AuthProvider sebagai satu JSON object (teacherSession).
+  /// Update token di memory (dipanggil dari AuthProvider setelah login).
   static void setToken(String token) {
-    if (_cachedToken != token) {
-      _cachedToken = token;
-      _authClient = null; // Paksa pembuatan ulang client dengan token baru
-    }
+    _cachedToken = token;
   }
 
-  /// Menghapus token dari memori DAN dari SecureStorage.
+  /// Menghapus token dari memori DAN dari SecureStorage, dan sign out dari Supabase Auth.
   static Future<void> clearToken() async {
     _cachedToken = null;
     _cachedRefreshToken = null;
     _cachedExpiresAt = null;
-    _authClient = null; // Reset auth client
+    try {
+      // Sign out dari Supabase Auth agar session dihapus dari memori
+      await Supabase.instance.client.auth.signOut();
+    } catch (e) {
+      debugPrint('[Supabase] Error signing out: $e');
+    }
     try {
       await deleteAllSecure();
     } catch (e) {
@@ -39,7 +46,9 @@ class SupabaseConfig {
   }
 
   /// Inisialisasi Supabase. Dipanggil sekali di main().
+  /// PENTING: Tidak menggunakan accessToken callback agar auth.uid() di RLS berfungsi.
   static Future<void> initialize() async {
+    // Baca token dari storage terlebih dahulu
     try {
       final sessionStr = await readSecure(
         StorageKeys.teacherSession,
@@ -60,17 +69,15 @@ class SupabaseConfig {
       _cachedExpiresAt = null;
     }
 
+    // Inisialisasi Supabase TANPA accessToken callback
+    // agar Supabase Auth SDK bisa mengelola session secara normal
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseAnonKey,
-      accessToken: () async {
-        return _cachedToken;
-      },
     );
 
-    // Jika ada session tersimpan, pulihkan sesi tersebut ke Supabase Auth
-    // Hal ini sangat penting agar PostgREST dan RLS secara otomatis
-    // mengirimkan header Authorization: Bearer <token>.
+    // Jika ada session tersimpan, pulihkan sesi ke Supabase Auth
+    // Ini memungkinkan auth.uid() bekerja di semua RLS policy
     if (_cachedRefreshToken != null) {
       try {
         final res = await Supabase.instance.client.auth.setSession(
@@ -83,7 +90,9 @@ class SupabaseConfig {
               DateTime.now().millisecondsSinceEpoch +
               ((res.session!.expiresIn ?? 3600) * 1000);
 
-          // Simpan token yang di-refresh (jika ada) kembali ke memory dan storage
+          log('[Supabase] Session dipulihkan saat startup.');
+
+          // Simpan token yang di-refresh kembali ke storage
           readSecure(StorageKeys.teacherSession).then((sessionStr) {
             if (sessionStr != null) {
               final sessionData =
@@ -97,28 +106,19 @@ class SupabaseConfig {
         }
       } catch (e) {
         debugPrint('[Supabase] Gagal merestore session awal: $e');
+        // Session mungkin expired, user perlu login ulang
+        // Hapus sesi yang tidak valid agar tidak loop
+        await deleteAllSecure();
+        _cachedToken = null;
+        _cachedRefreshToken = null;
+        _cachedExpiresAt = null;
       }
     }
   }
 
-  static SupabaseClient? _authClient;
-
-  /// Akses Supabase client yang secara eksplisit mengirimkan token JWT di header.
-  /// Ini menghindari masalah di Supabase-flutter v2 di mana REST client
-  /// kadang mengabaikan sesi auth jika setSession gagal.
+  /// Akses Supabase client singleton.
+  /// auth.uid() berfungsi karena session dikelola oleh Supabase Auth SDK.
   static SupabaseClient get client {
-    if (_cachedToken != null) {
-      if (_authClient == null) {
-        _authClient = SupabaseClient(
-          supabaseUrl,
-          supabaseAnonKey,
-          headers: {
-            'Authorization': 'Bearer $_cachedToken',
-          },
-        );
-      }
-      return _authClient!;
-    }
     return Supabase.instance.client;
   }
 }

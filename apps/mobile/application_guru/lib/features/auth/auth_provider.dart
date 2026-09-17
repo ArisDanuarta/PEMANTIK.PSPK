@@ -44,19 +44,32 @@ class Auth extends _$Auth {
   }
 
   /// Cek auth awal — dipanggil dari _AppEntry di main.dart.
+  /// Mengecek storage DAN apakah Supabase Auth session sudah aktif.
   Future<bool> checkInitialAuth() async {
     try {
+      // Cek storage: apakah ada sesi tersimpan?
       final sessionStr = await readSecure(
         StorageKeys.teacherSession,
       ).timeout(const Duration(seconds: 3));
 
       if (!_mounted) return false;
 
-      if (sessionStr != null) {
-        log('[Auth] Sesi guru ditemukan.');
+      if (sessionStr == null) return false;
+
+      // Cek apakah Supabase Auth session aktif (di-restore oleh SupabaseConfig.initialize())
+      final currentSession = Supabase.instance.client.auth.currentSession;
+      if (currentSession != null) {
+        log('[Auth] Sesi guru ditemukan dan aktif.');
+        // Update token cache dari session yang aktif
+        SupabaseConfig.setToken(currentSession.accessToken);
         state = const AuthState(isAuthenticated: true);
         return true;
       }
+
+      // Session ada di storage tapi tidak aktif (mungkin expired dan restore gagal)
+      // Data sudah dibersihkan oleh SupabaseConfig.initialize(), redirect ke login
+      log('[Auth] Sesi di storage tidak valid/expired. Perlu login ulang.');
+      return false;
     } catch (e) {
       log('[Auth] ERROR checkInitialAuth: $e');
     }
@@ -116,18 +129,22 @@ class Auth extends _$Auth {
           return;
         }
 
-        // Simpan token ke memory cache
-        SupabaseConfig.setToken(sessionData['access_token']);
-
-        // Pulihkan sesi ke Supabase Auth agar PostgREST mengirimkan header otomatis
+        // Pulihkan sesi ke Supabase Auth agar auth.uid() berfungsi di semua RLS
+        // PENTING: harus dilakukan SEBELUM menyimpan ke storage
         if (sessionData['refresh_token'] != null) {
-          try {
-            await Supabase.instance.client.auth.setSession(
-              sessionData['refresh_token'],
-            );
-          } catch (e) {
-            log('[Auth] Gagal merestore session ke Supabase Auth: $e');
+          final restored = await Supabase.instance.client.auth.setSession(
+            sessionData['refresh_token'],
+          );
+          if (restored.session != null) {
+            // Gunakan token dari session yang di-restore (mungkin sudah di-refresh)
+            SupabaseConfig.setToken(restored.session!.accessToken);
+            log('[Auth] Supabase Auth session berhasil diaktifkan.');
+          } else {
+            // Fallback: gunakan token dari response edge function
+            SupabaseConfig.setToken(sessionData['access_token']);
           }
+        } else {
+          SupabaseConfig.setToken(sessionData['access_token']);
         }
 
         // Simpan profil + token ke SecureStorage HANYA DENGAN 1 WRITE (JSON)

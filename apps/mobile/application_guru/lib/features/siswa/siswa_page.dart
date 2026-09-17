@@ -7,6 +7,7 @@ import '../../shared/widgets/empty_state.dart';
 
 import 'siswa_provider.dart';
 import 'siswa_state.dart';
+import 'siswa_riwayat_page.dart';
 import 'widgets/siswa_list_item.dart';
 import 'widgets/search_siswa_bar.dart';
 
@@ -25,6 +26,23 @@ class SiswaPage extends ConsumerWidget {
         backgroundColor: AppColors.birNavy,
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          // Tombol Refresh Data
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Colors.white),
+            tooltip: 'Refresh Data',
+            onPressed: () {
+              ref.read(siswaProvider.notifier).refresh();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Memuat ulang data siswa...'),
+                  duration: Duration(seconds: 1),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -33,14 +51,21 @@ class SiswaPage extends ConsumerWidget {
               ref.read(siswaProvider.notifier).setSearchQuery(query);
             },
             onFilterTap: () {
-              // TODO: Tampilkan filter bottom sheet di Tahap 4
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Filter belum diimplementasikan.')),
               );
             },
           ),
           Expanded(
-            child: _buildBody(context, state, filteredSiswa, ref),
+            child: RefreshIndicator(
+              color: AppColors.birNavy,
+              onRefresh: () async {
+                ref.read(siswaProvider.notifier).refresh();
+                // Tunggu sebentar agar UI refresh indicator terlihat
+                await Future.delayed(const Duration(milliseconds: 800));
+              },
+              child: _buildBody(context, state, filteredSiswa, ref),
+            ),
           ),
         ],
       ),
@@ -48,9 +73,9 @@ class SiswaPage extends ConsumerWidget {
   }
 
   Widget _buildBody(
-    BuildContext context, 
-    SiswaState state, 
-    List<SiswaModel> filteredSiswa, 
+    BuildContext context,
+    SiswaState state,
+    List<SiswaModel> filteredSiswa,
     WidgetRef ref
   ) {
     if (state.isLoading) {
@@ -64,18 +89,24 @@ class SiswaPage extends ConsumerWidget {
           title: 'Gagal Memuat Siswa',
           description: state.error!,
           actionLabel: 'Coba Lagi',
-          onAction: () => ref.invalidate(siswaProvider),
+          onAction: () => ref.read(siswaProvider.notifier).refresh(),
         ),
       );
     }
 
     if (filteredSiswa.isEmpty) {
-      return const Center(
-        child: EmptyState(
-          emoji: '🔍',
-          title: 'Tidak Ada Hasil',
-          description: 'Siswa tidak ditemukan untuk pencarian ini.',
-        ),
+      return ListView(
+        // ListView agar RefreshIndicator tetap bisa di-swipe walau kosong
+        children: const [
+          SizedBox(height: 80),
+          Center(
+            child: EmptyState(
+              emoji: '🔍',
+              title: 'Tidak Ada Data Siswa',
+              description: 'Belum ada siswa terdaftar di kelas Anda.\nTarik ke bawah untuk memuat ulang.',
+            ),
+          ),
+        ],
       );
     }
 
@@ -87,9 +118,11 @@ class SiswaPage extends ConsumerWidget {
         return SiswaListItem(
           siswa: siswa,
           onTap: () {
-            // TODO: Navigasi ke SiswaRiwayatPage (Tahap 4)
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Membuka riwayat ${siswa.namaLengkap}...')),
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => SiswaRiwayatPage(siswa: siswa),
+              ),
             );
           },
         );

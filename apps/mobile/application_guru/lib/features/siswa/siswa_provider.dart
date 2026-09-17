@@ -121,6 +121,11 @@ class SiswaNotifier extends _$SiswaNotifier {
     }
   }
 
+  void refresh() {
+    state = const SiswaState(isLoading: true);
+    Future.microtask(() => _fetchSiswa());
+  }
+
   void setSearchQuery(String query) {
     state = state.copyWith(searchQuery: query);
   }

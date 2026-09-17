@@ -2,7 +2,6 @@ import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/supabase/supabase_client.dart';
-import '../auth/auth_provider.dart';
 import 'dashboard_state.dart';
 
 part 'dashboard_provider.g.dart';
@@ -19,30 +18,28 @@ class DashboardNotifier extends _$DashboardNotifier {
     try {
       final client = SupabaseConfig.client;
 
-      // Ambil teacher session untuk jaga-jaga kalau butuh ID
-      final teacherSession = await Auth.getTeacherSession();
-      if (teacherSession == null) {
-        throw Exception('Sesi guru tidak ditemukan');
-      }
-
-      final teacherId = teacherSession['id']?.toString();
-      if (teacherId == null) throw Exception('ID Guru tidak valid');
-
-      // 1. Ambil daftar kelas yang diajar oleh guru ini
-      final classTeachersRes = await client
-          .from('class_teachers')
-          .select('class_id')
-          .eq('teacher_id', teacherId);
+      // Gunakan Edge Function get-guru-data (service role, bypass RLS)
+      // Ini PERSIS sama dengan pendekatan web yang sudah terbukti bekerja
+      log('[Dashboard] Memanggil Edge Function get-guru-data...');
       
-      final List<String> classIds = [];
-      for (var row in classTeachersRes) {
-        if (row['class_id'] != null) {
-          classIds.add(row['class_id'].toString());
-        }
+      final response = await client.functions.invoke(
+        'get-guru-data',
+        body: {'type': 'dashboard'},
+      );
+
+      if (response.status != 200) {
+        throw Exception('Edge function error: ${response.status} - ${response.data}');
       }
+
+      final data = response.data as Map<String, dynamic>;
+      log('[Dashboard] Response: classIds=${data['classIds']}, totalKelas=${data['totalKelas']}');
+
+      final classIds = (data['classIds'] as List<dynamic>?)
+          ?.map((e) => e.toString())
+          .toList() ?? [];
 
       if (classIds.isEmpty) {
-        // Jika guru belum punya kelas, tampilkan data kosong
+        log('[Dashboard] Guru belum memiliki kelas.');
         state = state.copyWith(
           isLoading: false,
           stats: DashboardStats(totalSiswa: 0, totalKelas: 0, siswaSelesaiUjian: 0, rataRataSkor: 0.0),
@@ -53,22 +50,15 @@ class DashboardNotifier extends _$DashboardNotifier {
         return;
       }
 
-      // 2. Hitung Total Kelas (dari classIds)
-      final countKelas = await client
-          .from('classes')
-          .count()
-          .inFilter('id', classIds);
-      final totalKelas = countKelas;
+      final totalKelas = (data['totalKelas'] as num?)?.toInt() ?? classIds.length;
+      final studentsRes = (data['students'] as List<dynamic>?) ?? [];
+      final sessionsRes = (data['sessions'] as List<dynamic>?) ?? [];
+      final stagesRes = (data['stages'] as List<dynamic>?) ?? [];
 
-      // 3. Data Siswa (hanya siswa di kelas guru ini)
-      final studentsRes = await client
-          .from('students')
-          .select('id, gender, birth_date, ses_score, ses_class')
-          .inFilter('class_id', classIds);
-          
+      log('[Dashboard] Siswa: ${studentsRes.length}, Sesi: ${sessionsRes.length}');
+
+      // Proses statistik siswa
       final totalSiswa = studentsRes.length;
-      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
-      
       int lakiLaki = 0;
       int perempuan = 0;
       final umurMap = <String, int>{};
@@ -76,14 +66,12 @@ class DashboardNotifier extends _$DashboardNotifier {
 
       final now = DateTime.now();
       for (var s in studentsRes) {
-        // Gender
         if (s['gender'] == 'L' || s['gender'] == 'l') {
           lakiLaki++;
         } else if (s['gender'] == 'P' || s['gender'] == 'p') {
           perempuan++;
         }
 
-        // Umur
         if (s['birth_date'] != null) {
           try {
             final bd = DateTime.parse(s['birth_date'].toString());
@@ -92,8 +80,7 @@ class DashboardNotifier extends _$DashboardNotifier {
             umurMap[key] = (umurMap[key] ?? 0) + 1;
           } catch (_) {}
         }
-        
-        // SES
+
         if (s['ses_class'] != null) {
           final c = s['ses_class'].toString().toLowerCase();
           if (c.contains('atas')) {
@@ -104,41 +91,34 @@ class DashboardNotifier extends _$DashboardNotifier {
             sesMap['Bawah'] = sesMap['Bawah']! + 1;
           }
         } else if (s['ses_score'] != null) {
-           final score = (s['ses_score'] as num).toInt();
-           if (score > 70) {
-             sesMap['Atas'] = sesMap['Atas']! + 1;
-           } else if (score >= 40) {
-             sesMap['Menengah'] = sesMap['Menengah']! + 1;
-           } else {
-             sesMap['Bawah'] = sesMap['Bawah']! + 1;
-           }
+          final score = (s['ses_score'] as num).toInt();
+          if (score > 70) {
+            sesMap['Atas'] = sesMap['Atas']! + 1;
+          } else if (score >= 40) {
+            sesMap['Menengah'] = sesMap['Menengah']! + 1;
+          } else {
+            sesMap['Bawah'] = sesMap['Bawah']! + 1;
+          }
         } else {
-           sesMap['Menengah'] = sesMap['Menengah']! + 1; // default fallback
+          sesMap['Menengah'] = sesMap['Menengah']! + 1;
         }
       }
 
-      // 4. Assessment Sessions (Siswa Selesai Ujian, Rata-rata Skor, Recent Sessions)
-      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
-          .from('assessment_sessions')
-          .select('id, student_id, status, score, completed_at, phase, students!inner(class_id, classes(name))')
-          .inFilter('student_id', studentIds)
-          .order('completed_at', ascending: false);
-
+      // Proses sesi asesmen
       final completedSessions = sessionsRes.where((s) => s['status'] == 'completed').toList();
-      
       final uniqueStudents = completedSessions.map((e) => e['student_id']).toSet();
       final siswaSelesaiUjian = uniqueStudents.length;
 
       double rataRataSkor = 0.0;
       if (completedSessions.isNotEmpty) {
         final sum = completedSessions.fold<double>(0.0, (prev, curr) {
-           final s = curr['score'];
-           return prev + (s is num ? s.toDouble() : 0.0);
+          final s = curr['score'];
+          return prev + (s is num ? s.toDouble() : 0.0);
         });
         rataRataSkor = sum / completedSessions.length;
       }
 
-      // Ambil maksimal 5 recent sessions
+      // Recent sessions (5 terakhir)
       final recentList = <RecentSession>[];
       for (var s in sessionsRes.take(5)) {
         final st = s['students'] as Map<String, dynamic>?;
@@ -147,31 +127,30 @@ class DashboardNotifier extends _$DashboardNotifier {
           id: s['id'].toString(),
           kelasNama: cl?['name']?.toString() ?? 'Tanpa Kelas',
           paketNama: s['phase']?.toString() ?? 'Asesmen',
-          diakhiriPada: s['completed_at'] != null ? DateTime.parse(s['completed_at'].toString()) : DateTime.now(),
-          jumlahHadir: 1, // Untuk individual session, hadir=1. Kalau kelas, harus grup. 
+          diakhiriPada: s['completed_at'] != null
+              ? DateTime.parse(s['completed_at'].toString())
+              : DateTime.now(),
+          jumlahHadir: 1,
           totalSiswa: 1,
         ));
       }
 
-      // 5. Timeline Stage
-      final stagesRes = await client
-          .from('school_assessment_stages')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(3); // Ambil 3 stage terbaru
-          
+      // Timeline stages
       final timelineList = <TimelineStage>[];
       for (var st in stagesRes) {
         timelineList.add(TimelineStage(
           id: st['id'].toString(),
           namaFase: st['phase'].toString(),
-          mulai: st['created_at'] != null ? DateTime.parse(st['created_at'].toString()) : DateTime.now(),
-          selesai: st['stage_updated_at'] != null ? DateTime.parse(st['stage_updated_at'].toString()) : DateTime.now(),
+          mulai: st['created_at'] != null
+              ? DateTime.parse(st['created_at'].toString())
+              : DateTime.now(),
+          selesai: st['stage_updated_at'] != null
+              ? DateTime.parse(st['stage_updated_at'].toString())
+              : DateTime.now(),
           isAktif: st['current_stage'] != 'selesai',
         ));
       }
 
-      // Update State
       state = state.copyWith(
         isLoading: false,
         stats: DashboardStats(
@@ -193,12 +172,13 @@ class DashboardNotifier extends _$DashboardNotifier {
       log('[Dashboard] ERROR fetch data: $e');
       state = state.copyWith(
         isLoading: false,
-        error: 'Gagal memuat data dashboard. Pastikan internet stabil.',
+        error: 'Gagal memuat data dashboard: $e',
       );
     }
   }
 
   void refresh() {
-    _fetchData();
+    state = state.copyWith(isLoading: true, error: null);
+    Future.microtask(() => _fetchData());
   }
 }

@@ -1,7 +1,7 @@
+import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/supabase/supabase_client.dart';
-import '../auth/auth_provider.dart';
 import 'kelas_state.dart';
 
 part 'kelas_provider.g.dart';
@@ -18,94 +18,66 @@ class KelasNotifier extends _$KelasNotifier {
     try {
       final client = SupabaseConfig.client;
 
-      // Ambil teacher session (optional, RLS otomatis filter berdasarkan jwt)
-      final teacherSession = await Auth.getTeacherSession();
-      if (teacherSession == null) {
-        throw Exception('Sesi guru tidak ditemukan');
+      // Gunakan Edge Function get-guru-data (service role, bypass RLS)
+      log('[Kelas] Memanggil Edge Function get-guru-data...');
+
+      final response = await client.functions.invoke(
+        'get-guru-data',
+        body: {'type': 'kelas'},
+      );
+
+      if (response.status != 200) {
+        throw Exception('Edge function error: ${response.status}');
       }
 
-      final teacherId = teacherSession['id']?.toString();
-      if (teacherId == null) {
-        throw Exception('ID Guru tidak valid');
-      }
+      final data = response.data as Map<String, dynamic>;
+      final classesData = (data['kelas'] as List<dynamic>?) ?? [];
+      final studentsData = (data['students'] as List<dynamic>?) ?? [];
+      final sessionsData = (data['sessions'] as List<dynamic>?) ?? [];
 
-      // 1. Ambil daftar kelas yang diajar
-      final classTeachersRes = await client
-          .from('class_teachers')
-          .select('class_id')
-          .eq('teacher_id', teacherId);
-      
-      final List<String> classIds = [];
-      for (var row in classTeachersRes) {
-        if (row['class_id'] != null) {
-          classIds.add(row['class_id'].toString());
-        }
-      }
+      log('[Kelas] Kelas: ${classesData.length}, Siswa: ${studentsData.length}');
 
-      if (classIds.isEmpty) {
+      if (classesData.isEmpty) {
         state = state.copyWith(isLoading: false, kelas: []);
         return;
       }
 
-      // 2. Fetch kelas
-      final classesRes = await client
-          .from('classes')
-          .select('id, name, grade')
-          .inFilter('id', classIds)
-          .order('name');
-      
-      // 3. Fetch students untuk hitung jumlah
-      final studentsRes = await client
-          .from('students')
-          .select('id, class_id')
-          .inFilter('class_id', classIds);
-          
-      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
-      
-      // 4. Fetch assessment sessions untuk hitung yang selesai
-      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
-          .from('assessment_sessions')
-          .select('student_id, status, synced_at')
-          .inFilter('student_id', studentIds)
-          .eq('status', 'completed');
-
       final realKelas = <KelasModel>[];
 
-      for (var c in classesRes) {
+      for (var c in classesData) {
         final classId = c['id'].toString();
-        
-        // Cari siswa di kelas ini
-        final studentsInClass = studentsRes.where((s) => s['class_id'] == classId).toList();
+
+        final studentsInClass = studentsData
+            .where((s) => s['class_id'] == classId)
+            .toList();
         final jumlahSiswa = studentsInClass.length;
 
-        // Cari sesi selesai untuk siswa-siswa di kelas ini
         final studentIdsInClass = studentsInClass.map((s) => s['id']).toSet();
-        
-        final completedInClass = sessionsRes.where((s) {
-           return studentIdsInClass.contains(s['student_id']);
+
+        final completedInClass = sessionsData.where((s) {
+          return studentIdsInClass.contains(s['student_id']);
         }).toList();
 
-        // Hitung unik student yang selesai
-        final uniqueCompleted = completedInClass.map((s) => s['student_id']).toSet().length;
+        final uniqueCompleted =
+            completedInClass.map((s) => s['student_id']).toSet().length;
 
         String statusSesi = 'Belum Dimulai';
         if (uniqueCompleted > 0) {
-           if (uniqueCompleted >= jumlahSiswa && jumlahSiswa > 0) {
-             statusSesi = 'Selesai';
-           } else {
-             statusSesi = 'Berjalan';
-           }
+          if (uniqueCompleted >= jumlahSiswa && jumlahSiswa > 0) {
+            statusSesi = 'Selesai';
+          } else {
+            statusSesi = 'Berjalan';
+          }
         }
 
-        // Cari synced_at terakhir
         DateTime? lastSync;
         for (var s in completedInClass) {
-           if (s['synced_at'] != null) {
-             final dt = DateTime.parse(s['synced_at'].toString());
-             if (lastSync == null || dt.isAfter(lastSync)) {
-               lastSync = dt;
-             }
-           }
+          if (s['synced_at'] != null) {
+            final dt = DateTime.parse(s['synced_at'].toString());
+            if (lastSync == null || dt.isAfter(lastSync)) {
+              lastSync = dt;
+            }
+          }
         }
 
         realKelas.add(KelasModel(
@@ -120,6 +92,7 @@ class KelasNotifier extends _$KelasNotifier {
 
       state = state.copyWith(isLoading: false, kelas: realKelas);
     } catch (e) {
+      log('[Kelas] ERROR: $e');
       state = state.copyWith(
         isLoading: false,
         error: 'Gagal memuat data kelas: $e',
@@ -133,8 +106,7 @@ class KelasNotifier extends _$KelasNotifier {
 
     try {
       state = state.copyWith(syncMessage: 'Menarik data terbaru dari server...');
-      await _fetchKelas(); // Refresh data dari Supabase
-      
+      await _fetchKelas();
       state = state.copyWith(isSyncing: false, syncMessage: 'Sinkronisasi berhasil.');
     } catch (e) {
       state = state.copyWith(isSyncing: false, syncMessage: 'Sinkronisasi gagal: $e');
