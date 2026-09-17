@@ -6,11 +6,17 @@ import '../kelas_state.dart';
 class KelasCard extends StatelessWidget {
   final KelasModel kelas;
   final VoidCallback onTap;
+  final bool isSelected;
+  final bool isDownloaded;
+  final ValueChanged<bool?>? onChanged;
 
   const KelasCard({
     super.key,
     required this.kelas,
     required this.onTap,
+    this.isSelected = false,
+    this.isDownloaded = false,
+    this.onChanged,
   });
 
   @override
@@ -20,45 +26,86 @@ class KelasCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(
+          color: isSelected ? AppColors.birNavy : AppColors.border,
+          width: isSelected ? 2 : 1,
+        ),
       ),
-      color: AppColors.surface,
+      color: isSelected ? AppColors.birNavy.withValues(alpha: 0.03) : AppColors.surface,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (onChanged != null)
+                          Checkbox(
+                            value: isSelected,
+                            onChanged: onChanged,
+                            activeColor: AppColors.birNavy,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                          ),
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: AppColors.birNavy.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Icon(
+                            Icons.class_,
+                            color: AppColors.birNavy,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            kelas.nama,
+                            style: AppTextStyles.heading3,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.birNavy.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
+                      _buildStatusBadge(kelas.statusSesi),
+                      const SizedBox(height: 8),
+                      if (isDownloaded)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.sukses.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.download_done, size: 12, color: AppColors.sukses),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Siap Offline',
+                                style: AppTextStyles.labelSmall.copyWith(color: AppColors.sukses, fontSize: 10),
+                              ),
+                            ],
+                          ),
                         ),
-                        child: const Icon(
-                          Icons.class_,
-                          color: AppColors.birNavy,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        kelas.nama,
-                        style: AppTextStyles.heading3,
-                      ),
                     ],
                   ),
-                  _buildStatusBadge(kelas.statusSesi),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   _buildStat(

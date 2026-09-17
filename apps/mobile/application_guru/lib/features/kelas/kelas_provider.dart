@@ -1,6 +1,10 @@
 import 'dart:developer';
+import 'dart:math' as math;
+import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:drift/drift.dart' as drift;
 
+import '../../../core/database/app_database.dart';
 import '../../../core/supabase/supabase_client.dart';
 import 'kelas_state.dart';
 
@@ -41,6 +45,11 @@ class KelasNotifier extends _$KelasNotifier {
         state = state.copyWith(isLoading: false, kelas: []);
         return;
       }
+
+      // Ambil data downloadedClassIds dari SQLite
+      final db = ref.read(databaseProvider);
+      final offlineStudents = await db.select(db.siswaOfflineTable).get();
+      final downloadedClasses = offlineStudents.map((s) => s.kelasId).toSet();
 
       final realKelas = <KelasModel>[];
 
@@ -90,7 +99,7 @@ class KelasNotifier extends _$KelasNotifier {
         ));
       }
 
-      state = state.copyWith(isLoading: false, kelas: realKelas);
+      state = state.copyWith(isLoading: false, kelas: realKelas, downloadedClassIds: downloadedClasses);
     } catch (e) {
       log('[Kelas] ERROR: $e');
       state = state.copyWith(
@@ -110,6 +119,154 @@ class KelasNotifier extends _$KelasNotifier {
       state = state.copyWith(isSyncing: false, syncMessage: 'Sinkronisasi berhasil.');
     } catch (e) {
       state = state.copyWith(isSyncing: false, syncMessage: 'Sinkronisasi gagal: $e');
+    }
+  }
+
+  void toggleClassSelection(String classId) {
+    final currentSelection = Set<String>.from(state.selectedClassIds);
+    if (currentSelection.contains(classId)) {
+      currentSelection.remove(classId);
+    } else {
+      currentSelection.add(classId);
+    }
+    state = state.copyWith(selectedClassIds: currentSelection);
+  }
+
+  void toggleSelectAll() {
+    if (state.selectedClassIds.length == state.kelas.length) {
+      state = state.copyWith(selectedClassIds: {});
+    } else {
+      state = state.copyWith(selectedClassIds: state.kelas.map((k) => k.id).toSet());
+    }
+  }
+
+  Future<void> downloadOfflineData() async {
+    if (state.selectedClassIds.isEmpty) {
+      state = state.copyWith(syncMessage: 'Gagal: Pilih minimal satu kelas untuk didownload.');
+      return;
+    }
+
+    if (state.isDownloading) return;
+    state = state.copyWith(isDownloading: true, syncMessage: 'Memulai unduhan data offline...');
+
+    try {
+      final client = SupabaseConfig.client;
+      final selectedList = state.selectedClassIds.toList();
+
+      log('[Kelas] Download offline untuk kelas: $selectedList');
+      final response = await client.functions.invoke(
+        'get-guru-data',
+        body: {
+          'type': 'download-offline',
+          'selectedClassIds': selectedList,
+        },
+      );
+
+      if (response.status != 200) {
+        throw Exception('Edge function error: ${response.status}');
+      }
+
+      final data = response.data as Map<String, dynamic>;
+      
+      if (data['success'] != true) {
+        throw Exception(data['message'] ?? 'Gagal mengambil data offline.');
+      }
+
+      final questions = (data['questions'] as List<dynamic>?) ?? [];
+      final students = (data['students'] as List<dynamic>?) ?? [];
+
+      log('[Kelas] Berhasil unduh ${questions.length} soal dan ${students.length} siswa.');
+
+      final db = ref.read(databaseProvider);
+      
+      // Gunakan batch untuk insert yang lebih cepat
+      await db.batch((batch) {
+        // Hapus data lama yang relevan (misalnya kita ganti dengan soal baru, 
+        // tapi untuk sekarang kita clear saja semua soal dan siswa offline? 
+        // Lebih aman kita hanya tambahkan atau timpa jika ada conflict)
+        
+        // Simpan Soal
+        for (var q in questions) {
+          // Parse options if exists
+          String opsiA = '';
+          String opsiB = '';
+          String opsiC = '';
+          String opsiD = '';
+          
+          if (q['options'] != null && q['options'] is List) {
+            final opts = q['options'] as List;
+            if (opts.isNotEmpty) opsiA = opts[0].toString();
+            if (opts.length > 1) opsiB = opts[1].toString();
+            if (opts.length > 2) opsiC = opts[2].toString();
+            if (opts.length > 3) opsiD = opts[3].toString();
+          }
+
+          // Convert correctAnswer (bisa string/JSON, kita buat jadi string)
+          String jawabanBenar = '';
+          if (q['correct_answer'] != null) {
+            if (q['correct_answer'] is Map || q['correct_answer'] is List) {
+              jawabanBenar = jsonEncode(q['correct_answer']);
+            } else {
+              jawabanBenar = q['correct_answer'].toString();
+            }
+          }
+
+          batch.insert(
+            db.soalOfflineTable,
+            SoalOfflineTableCompanion.insert(
+              id: q['id'].toString(),
+              sesiId: data['phase'].toString(), // Gunakan nama fase sebagai sesiId
+              pertanyaan: q['question_text']?.toString() ?? '',
+              opsiA: opsiA,
+              opsiB: opsiB,
+              opsiC: opsiC,
+              opsiD: drift.Value(opsiD),
+              jawabanBenar: jawabanBenar,
+              nomorUrut: 0, // Belum ada urutan spesifik di schema baru
+              levelId: drift.Value(q['level_id']?.toString()),
+            ),
+            mode: drift.InsertMode.insertOrReplace,
+          );
+        }
+
+        // Simpan Siswa
+        final rng = math.Random();
+        for (var s in students) {
+          // Generate 6 digit PIN string
+          final pin = (rng.nextInt(900000) + 100000).toString();
+
+          batch.insert(
+            db.siswaOfflineTable,
+            SiswaOfflineTableCompanion.insert(
+              id: s['id'].toString(),
+              sesiId: data['phase'].toString(),
+              namaLengkap: s['full_name']?.toString() ?? 'Tanpa Nama',
+              username: s['nisn']?.toString() ?? 'nisn_kosong',
+              pin: pin,
+              kelasId: s['class_id'].toString(),
+            ),
+            mode: drift.InsertMode.insertOrReplace,
+          );
+        }
+      });
+
+      // Update downloadedClassIds di state
+      final newDownloaded = Set<String>.from(state.downloadedClassIds);
+      newDownloaded.addAll(selectedList);
+
+      state = state.copyWith(
+        isDownloading: false, 
+        syncMessage: 'Berhasil mengunduh data untuk ${selectedList.length} kelas.',
+        downloadedClassIds: newDownloaded,
+        selectedClassIds: {}, // Reset seleksi setelah sukses
+      );
+
+    } catch (e) {
+      log('[Kelas] Download Error: $e');
+      state = state.copyWith(
+        isDownloading: false, 
+        syncMessage: 'Gagal mengunduh data: ${e.toString().replaceAll('Exception: ', '')}',
+      );
     }
   }
 }

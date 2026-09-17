@@ -8,7 +8,6 @@ import '../../shared/widgets/empty_state.dart';
 import 'kelas_provider.dart';
 import 'kelas_state.dart';
 import 'widgets/kelas_list_view.dart';
-import 'widgets/sinkronisasi_button.dart';
 
 class KelasPage extends ConsumerWidget {
   const KelasPage({super.key});
@@ -61,12 +60,34 @@ class KelasPage extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          SinkronisasiButton(
-            isSyncing: state.isSyncing,
-            onPressed: () {
-              ref.read(kelasProvider.notifier).sinkronisasiData();
-            },
-          ),
+          if (state.kelas.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      Checkbox(
+                        value: state.selectedClassIds.length == state.kelas.length && state.kelas.isNotEmpty,
+                        onChanged: (val) {
+                          ref.read(kelasProvider.notifier).toggleSelectAll();
+                        },
+                        activeColor: AppColors.birNavy,
+                      ),
+                      const Text(
+                        'Pilih Semua',
+                        style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${state.selectedClassIds.length} Terpilih',
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: RefreshIndicator(
               color: AppColors.birNavy,
@@ -79,15 +100,39 @@ class KelasPage extends ConsumerWidget {
           ),
         ],
       ),
+      floatingActionButton: state.selectedClassIds.isNotEmpty
+          ? FloatingActionButton.extended(
+              onPressed: state.isDownloading
+                  ? null
+                  : () {
+                      ref.read(kelasProvider.notifier).downloadOfflineData();
+                    },
+              backgroundColor: state.isDownloading ? Colors.grey : AppColors.birNavy,
+              icon: state.isDownloading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    )
+                  : const Icon(Icons.download, color: Colors.white),
+              label: Text(
+                state.isDownloading
+                    ? 'Mengunduh Data...'
+                    : 'Download ${state.selectedClassIds.length} Kelas',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
+            )
+          : null,
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
     );
   }
 
   Widget _buildBody(BuildContext context, KelasState state, WidgetRef ref) {
-    if (state.isLoading) {
+    if (state.isLoading && state.kelas.isEmpty) {
       return const Center(child: LoadingSpinner());
     }
 
-    if (state.error != null) {
+    if (state.error != null && state.kelas.isEmpty) {
       return Center(
         child: EmptyState(
           emoji: '⚠️',
@@ -101,12 +146,15 @@ class KelasPage extends ConsumerWidget {
 
     return KelasListView(
       kelasList: state.kelas,
+      selectedClassIds: state.selectedClassIds,
+      downloadedClassIds: state.downloadedClassIds,
+      onToggleClass: (classId) {
+        ref.read(kelasProvider.notifier).toggleClassSelection(classId);
+      },
       onKelasTap: (kelas) {
-        // Pindah ke tab siswa & set filter kelas (nanti bisa dihubungkan pakai provider)
-        // Sementara hanya tampilkan toast
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Menampilkan siswa ${kelas.nama}...')),
-        );
+        // Toggle selection instead of viewing details when clicking the card body?
+        // Or keep viewing details. For now let's just toggle selection
+        ref.read(kelasProvider.notifier).toggleClassSelection(kelas.id);
       },
     );
   }

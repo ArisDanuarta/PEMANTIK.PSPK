@@ -23,12 +23,19 @@ class KelasState {
   final bool isSyncing;
   final String? syncMessage;
 
+  final Set<String> downloadedClassIds;
+  final Set<String> selectedClassIds;
+  final bool isDownloading;
+
   const KelasState({
     this.kelas = const [],
     this.isLoading = false,
     this.error,
     this.isSyncing = false,
     this.syncMessage,
+    this.downloadedClassIds = const {},
+    this.selectedClassIds = const {},
+    this.isDownloading = false,
   });
 
   KelasState copyWith({
@@ -37,6 +44,9 @@ class KelasState {
     String? error,
     bool? isSyncing,
     String? syncMessage,
+    Set<String>? downloadedClassIds,
+    Set<String>? selectedClassIds,
+    bool? isDownloading,
   }) {
     return KelasState(
       kelas: kelas ?? this.kelas,
@@ -44,6 +54,9 @@ class KelasState {
       error: error, // Error can be cleared
       isSyncing: isSyncing ?? this.isSyncing,
       syncMessage: syncMessage, // Sync message can be cleared
+      downloadedClassIds: downloadedClassIds ?? this.downloadedClassIds,
+      selectedClassIds: selectedClassIds ?? this.selectedClassIds,
+      isDownloading: isDownloading ?? this.isDownloading,
     );
   }
 }

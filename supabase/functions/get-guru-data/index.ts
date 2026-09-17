@@ -142,6 +142,85 @@ serve(async (req: Request) => {
       }, { headers: corsHeaders });
     }
 
+    if (dataType === 'download-offline') {
+      const { selectedClassIds } = body;
+      if (!selectedClassIds || !Array.isArray(selectedClassIds) || selectedClassIds.length === 0) {
+        return new Response(JSON.stringify({ error: "Invalid request. selectedClassIds is required." }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      // 1. Dapatkan school_id dari data guru
+      const { data: teacherProfile } = await adminClient
+        .from('users')
+        .select('school_id')
+        .eq('id', teacherId)
+        .single();
+        
+      const schoolId = teacherProfile?.school_id;
+      if (!schoolId) {
+        return new Response(JSON.stringify({ error: "Teacher doesn't belong to a school." }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      }
+
+      // 2. Cari active stage (proses_asesmen)
+      const { data: activeStage, error: stageError } = await adminClient
+        .from('school_assessment_stages')
+        .select('phase_request_id, phase')
+        .eq('school_id', schoolId)
+        .eq('current_stage', 'proses_asesmen')
+        .single();
+
+      if (stageError || !activeStage || !activeStage.phase_request_id) {
+        return Response.json({
+          success: false,
+          error: 'FASE_BERAKHIR',
+          message: 'Fase asesmen sudah berakhir atau belum ada fase yang disetujui.'
+        }, { headers: corsHeaders });
+      }
+
+      // 3. Ambil category_id dari assessment_phase_requests
+      const { data: phaseReq } = await adminClient
+        .from('assessment_phase_requests')
+        .select('category_id')
+        .eq('id', activeStage.phase_request_id)
+        .single();
+
+      if (!phaseReq?.category_id) {
+        return Response.json({
+          success: false,
+          error: 'NO_CATEGORY',
+          message: 'Pengajuan fase tidak memiliki bank soal yang valid.'
+        }, { headers: corsHeaders });
+      }
+
+      // 4. Ambil question_levels dan questions
+      const { data: levels } = await adminClient
+        .from('question_levels')
+        .select('id')
+        .eq('category_id', phaseReq.category_id);
+
+      const levelIds = (levels || []).map((l: any) => l.id);
+      let questionsData: any[] = [];
+      if (levelIds.length > 0) {
+        const { data: qData } = await adminClient
+          .from('questions')
+          .select('*')
+          .in('level_id', levelIds);
+        questionsData = qData || [];
+      }
+
+      // 5. Ambil students
+      const { data: studentsData } = await adminClient
+        .from('students')
+        .select('id, nisn, full_name, class_id, gender')
+        .in('class_id', selectedClassIds);
+
+      return Response.json({
+        success: true,
+        phase: activeStage.phase,
+        questions: questionsData,
+        students: studentsData || []
+      }, { headers: corsHeaders });
+    }
+
     // === DASHBOARD DATA (default) ===
     if (classIds.length === 0) {
       return Response.json({
