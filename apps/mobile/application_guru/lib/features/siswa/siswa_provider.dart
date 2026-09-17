@@ -1,7 +1,7 @@
+import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/supabase/supabase_client.dart';
-import '../auth/auth_provider.dart';
 import 'siswa_state.dart';
 
 part 'siswa_provider.g.dart';
@@ -18,84 +18,69 @@ class SiswaNotifier extends _$SiswaNotifier {
     try {
       final client = SupabaseConfig.client;
 
-      final teacherSession = await Auth.getTeacherSession();
-      if (teacherSession == null) {
-        throw Exception('Sesi guru tidak ditemukan');
+      // Gunakan Edge Function get-guru-data (service role, bypass RLS)
+      log('[Siswa] Memanggil Edge Function get-guru-data...');
+
+      final response = await client.functions.invoke(
+        'get-guru-data',
+        body: {'type': 'siswa'},
+      );
+
+      if (response.status != 200) {
+        throw Exception('Edge function error: ${response.status}');
       }
 
-      final teacherId = teacherSession['id']?.toString();
-      if (teacherId == null) {
-        throw Exception('ID Guru tidak valid');
-      }
+      final data = response.data as Map<String, dynamic>;
+      final studentsData = (data['siswa'] as List<dynamic>?) ?? [];
+      final sessionsData = (data['sessions'] as List<dynamic>?) ?? [];
 
-      // 1. Ambil daftar kelas yang diajar
-      final classTeachersRes = await client
-          .from('class_teachers')
-          .select('class_id')
-          .eq('teacher_id', teacherId);
-      
-      final List<String> classIds = [];
-      for (var row in classTeachersRes) {
-        if (row['class_id'] != null) {
-          classIds.add(row['class_id'].toString());
-        }
-      }
+      log('[Siswa] Siswa: ${studentsData.length}, Sesi: ${sessionsData.length}');
 
-      if (classIds.isEmpty) {
+      if (studentsData.isEmpty) {
         state = state.copyWith(isLoading: false, semuaSiswa: []);
         return;
       }
 
-      // 2. Fetch data siswa
-      final studentsRes = await client
-          .from('students')
-          .select('id, nisn, full_name, class_id, gender, classes(name)')
-          .inFilter('class_id', classIds)
-          .order('full_name');
-          
-      final studentIds = studentsRes.map((s) => s['id'].toString()).toList();
-      
-      // 3. Fetch assessment sessions
-      final List<dynamic> sessionsRes = studentIds.isEmpty ? [] : await client
-          .from('assessment_sessions')
-          .select('student_id, status, score, completed_at')
-          .inFilter('student_id', studentIds);
-
       final realSiswa = <SiswaModel>[];
 
-      for (var s in studentsRes) {
+      for (var s in studentsData) {
         final studentId = s['id'].toString();
         final cl = s['classes'] as Map<String, dynamic>?;
-        
-        // Cari sesi milik siswa ini
-        final studentSessions = sessionsRes.where((ss) => ss['student_id'] == studentId).toList();
-        
+
+        final studentSessions = sessionsData
+            .where((ss) => ss['student_id'] == studentId)
+            .toList();
+
         String statusUjian = 'Belum Ujian';
         DateTime? terakhirUjian;
         double? skorTerakhir;
 
         if (studentSessions.isNotEmpty) {
-          // Sort by completed_at descending (atau anggap saja kita ambil yang completed)
-          final completed = studentSessions.where((ss) => ss['status'] == 'completed').toList();
-          
+          final completed = studentSessions
+              .where((ss) => ss['status'] == 'completed')
+              .toList();
+
           if (completed.isNotEmpty) {
-             statusUjian = 'Selesai';
-             // Cari yang paling baru
-             completed.sort((a, b) {
-               final da = a['completed_at'] != null ? DateTime.parse(a['completed_at'].toString()) : DateTime.fromMillisecondsSinceEpoch(0);
-               final db = b['completed_at'] != null ? DateTime.parse(b['completed_at'].toString()) : DateTime.fromMillisecondsSinceEpoch(0);
-               return db.compareTo(da); // descending
-             });
-             
-             final latest = completed.first;
-             if (latest['completed_at'] != null) {
-               terakhirUjian = DateTime.parse(latest['completed_at'].toString());
-             }
-             if (latest['score'] != null) {
-               skorTerakhir = (latest['score'] as num).toDouble();
-             }
+            statusUjian = 'Selesai';
+            completed.sort((a, b) {
+              final da = a['completed_at'] != null
+                  ? DateTime.parse(a['completed_at'].toString())
+                  : DateTime.fromMillisecondsSinceEpoch(0);
+              final db = b['completed_at'] != null
+                  ? DateTime.parse(b['completed_at'].toString())
+                  : DateTime.fromMillisecondsSinceEpoch(0);
+              return db.compareTo(da);
+            });
+
+            final latest = completed.first;
+            if (latest['completed_at'] != null) {
+              terakhirUjian = DateTime.parse(latest['completed_at'].toString());
+            }
+            if (latest['score'] != null) {
+              skorTerakhir = (latest['score'] as num).toDouble();
+            }
           } else {
-             statusUjian = 'Sedang Ujian'; // Ada sesi tapi belum selesai
+            statusUjian = 'Sedang Ujian';
           }
         }
 
@@ -114,6 +99,7 @@ class SiswaNotifier extends _$SiswaNotifier {
 
       state = state.copyWith(isLoading: false, semuaSiswa: realSiswa);
     } catch (e) {
+      log('[Siswa] ERROR: $e');
       state = state.copyWith(
         isLoading: false,
         error: 'Gagal memuat data siswa: $e',
