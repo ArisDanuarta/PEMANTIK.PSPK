@@ -25,6 +25,28 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
   final _upayaController = TextEditingController();
   final _perubahanController = TextEditingController();
   final _alasanController = TextEditingController();
+  final _tagController = TextEditingController();
+  
+  final List<String> _tags = [];
+  final List<String> _popularTags = [
+    'Literasi', 'Numerasi', 'Pedagogi', 'Fasilitas', 'Karakter', 'Dukungan Orang Tua'
+  ];
+
+  void _addTag(String tag) {
+    final trimmed = tag.trim();
+    if (trimmed.isNotEmpty && !_tags.contains(trimmed)) {
+      setState(() {
+        _tags.add(trimmed);
+      });
+    }
+    _tagController.clear();
+  }
+
+  void _removeTag(String tag) {
+    setState(() {
+      _tags.remove(tag);
+    });
+  }
 
   @override
   void dispose() {
@@ -37,6 +59,12 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
 
   void _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_tags.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Minimal pilih 1 tag intervensi!')),
+      );
+      return;
+    }
 
     final success = await ref.read(intervensiProvider.notifier).submitIntervensi(
       stageId: widget.stageId,
@@ -45,6 +73,7 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
       upaya: _upayaController.text,
       perubahan: _perubahanController.text,
       alasan: _alasanController.text,
+      tags: _tags,
     );
 
     if (success && mounted) {
@@ -127,6 +156,8 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
                       controller: _alasanController,
                       hint: 'Berikan opini Anda...',
                     ),
+                    const SizedBox(height: 16),
+                    _buildTagsSection(),
                     if (state.error != null) ...[
                        const SizedBox(height: 16),
                        Text(
@@ -194,6 +225,119 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
             filled: true,
             fillColor: const Color(0xFFF8FAFC), // Slate 50
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTagsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '5. Tag & Kata Kunci Intervensi *',
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Ketik kata kunci lalu tekan Enter atau Koma. Anda juga bisa menyalin (paste) banyak tag sekaligus.',
+          style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            border: Border.all(color: AppColors.border),
+            borderRadius: BorderRadius.circular(12),
+            color: const Color(0xFFF8FAFC),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: _tags.map((tag) => Chip(
+                  label: Text(tag, style: const TextStyle(fontSize: 12)),
+                  backgroundColor: const Color(0xFFE0F2FE),
+                  deleteIcon: const Icon(Icons.close, size: 16),
+                  onDeleted: () => _removeTag(tag),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8), side: const BorderSide(color: Colors.transparent)),
+                )).toList(),
+              ),
+              TextField(
+                controller: _tagController,
+                decoration: const InputDecoration(
+                  hintText: 'Tambah tag...',
+                  hintStyle: TextStyle(color: Colors.grey, fontSize: 13),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                onSubmitted: (value) => _addTag(value),
+                onChanged: (value) {
+                  if (value.endsWith(',')) {
+                    _addTag(value.substring(0, value.length - 1));
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+        if (_tags.isEmpty)
+           const Padding(
+             padding: EdgeInsets.only(top: 4.0),
+             child: Text('Minimal pilih 1 tag', style: TextStyle(color: Colors.red, fontSize: 12)),
+           ),
+        const SizedBox(height: 12),
+        const Text('Tag Populer:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: _popularTags.map((tag) {
+            final isSelected = _tags.contains(tag);
+            return InkWell(
+              onTap: () {
+                if (isSelected) {
+                  _removeTag(tag);
+                } else {
+                  _addTag(tag);
+                }
+              },
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.birNavy : Colors.white,
+                  border: Border.all(color: isSelected ? AppColors.birNavy : AppColors.border),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isSelected ? Icons.check : Icons.add,
+                      size: 14,
+                      color: isSelected ? Colors.white : AppColors.textMuted,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: isSelected ? Colors.white : AppColors.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
         ),
       ],
     );

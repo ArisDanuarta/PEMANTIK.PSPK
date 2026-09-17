@@ -105,6 +105,7 @@ class IntervensiNotifier extends _$IntervensiNotifier {
     required String upaya,
     required String perubahan,
     required String alasan,
+    required List<String> tags,
   }) async {
     state = state.copyWith(isSubmitting: true, error: null);
     try {
@@ -115,8 +116,18 @@ class IntervensiNotifier extends _$IntervensiNotifier {
       final schoolId = teacherSession['school_id'];
       final userId = teacherSession['id'];
 
-      await client.from('interventions').insert({
+      // Fetch community_id for this school
+      final schoolRes = await client
+          .from('schools')
+          .select('community_id')
+          .eq('id', schoolId)
+          .single();
+          
+      final communityId = schoolRes['community_id'];
+
+      final newIntervention = await client.from('interventions').insert({
         'school_id': schoolId,
+        if (communityId != null) 'community_id': communityId,
         'phase': phase,
         'stage_id': stageId,
         'kondisi_awal': kondisiAwal,
@@ -124,13 +135,57 @@ class IntervensiNotifier extends _$IntervensiNotifier {
         'perubahan_signifikan': perubahan,
         'alasan_bermakna': alasan,
         'submitted_by': userId,
-      });
+      }).select('id').single();
+
+      final interventionId = newIntervention['id'];
+
+      // Proses Tags
+      if (tags.isNotEmpty) {
+        for (final tagName in tags) {
+          final trimmed = tagName.trim();
+          if (trimmed.isEmpty) continue;
+
+          String? tagId;
+          try {
+            // Coba insert tag baru
+            final tagRes = await client.from('intervention_tags').insert({
+              'name': trimmed,
+              'created_by': userId,
+            }).select('id').single();
+            tagId = tagRes['id'];
+          } catch (e) {
+            // Jika duplicate/error, coba fetch tag yang sudah ada
+            try {
+              final fetchRes = await client.from('intervention_tags')
+                  .select('id')
+                  .eq('name', trimmed)
+                  .single();
+              tagId = fetchRes['id'];
+            } catch (e2) {
+              print('Gagal resolve tag $trimmed: $e2');
+            }
+          }
+
+          if (tagId != null) {
+            try {
+              await client.from('intervention_tag_links').insert({
+                'intervention_id': interventionId,
+                'tag_id': tagId,
+              });
+            } catch (e3) {
+              print('Gagal insert tag_link: $e3');
+            }
+          }
+        }
+      }
 
       // Refresh data setelah insert berhasil
       await _fetchData();
       state = state.copyWith(isSubmitting: false);
       return true;
-    } catch (e) {
+    } catch (e, st) {
+      print('[IntervensiProvider] ERROR submitIntervensi: $e');
+      print('[IntervensiProvider] Stacktrace: $st');
       state = state.copyWith(
         isSubmitting: false,
         error: 'Gagal menyimpan laporan: $e',
