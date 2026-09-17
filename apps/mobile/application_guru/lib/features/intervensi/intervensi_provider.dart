@@ -121,13 +121,13 @@ class IntervensiNotifier extends _$IntervensiNotifier {
           .from('schools')
           .select('community_id')
           .eq('id', schoolId)
-          .single();
+          .maybeSingle();
           
-      final communityId = schoolRes['community_id'];
+      final communityId = schoolRes != null ? schoolRes['community_id'] : null;
 
       final newIntervention = await client.from('interventions').insert({
         'school_id': schoolId,
-        if (communityId != null) 'community_id': communityId,
+        'community_id': ?communityId,
         'phase': phase,
         'stage_id': stageId,
         'kondisi_awal': kondisiAwal,

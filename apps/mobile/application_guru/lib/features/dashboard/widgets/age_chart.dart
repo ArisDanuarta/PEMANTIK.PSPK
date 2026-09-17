@@ -14,61 +14,65 @@ class AgeChart extends StatelessWidget {
     final keys = data.keys.toList();
 
     return SizedBox(
-      height: 200,
-      child: BarChart(
-        BarChartData(
-          alignment: BarChartAlignment.spaceAround,
-          maxY: maxVal == 0 ? 1.0 : (maxVal <= 5 ? maxVal.toDouble() + 2.0 : maxVal.toDouble() * 1.3),
-          barTouchData: BarTouchData(
-            enabled: false,
-            touchTooltipData: BarTouchTooltipData(
-              getTooltipColor: (_) => AppColors.birNavy,
-              getTooltipItem: (group, groupIndex, rod, rodIndex) {
-                return BarTooltipItem(
-                  '${rod.toY.toInt()}',
-                  const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                );
-              },
+      height: 260, // Increased height to prevent clipping
+      child: Padding(
+        padding: const EdgeInsets.only(top: 16.0), // Extra top padding for tooltips
+        child: BarChart(
+          BarChartData(
+            alignment: BarChartAlignment.spaceAround,
+            maxY: maxVal == 0 ? 1.0 : (maxVal <= 5 ? maxVal.toDouble() + 3.0 : maxVal.toDouble() * 1.4), // Increased top margin
+            barTouchData: BarTouchData(
+              enabled: false,
+              touchTooltipData: BarTouchTooltipData(
+                getTooltipColor: (_) => AppColors.birNavy,
+                tooltipMargin: 8, // Added margin for tooltip
+                getTooltipItem: (group, groupIndex, rod, rodIndex) {
+                  return BarTooltipItem(
+                    '${rod.toY.toInt()}',
+                    const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  );
+                },
+              ),
             ),
-          ),
-          titlesData: FlTitlesData(
-            show: true,
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                getTitlesWidget: (value, meta) {
-                  final index = value.toInt();
-                  if (index >= 0 && index < keys.length) {
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 8.0),
-                      child: Text(
-                        keys[index],
+            titlesData: FlTitlesData(
+              show: true,
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 36, // Explicit reserved size for bottom titles
+                  getTitlesWidget: (value, meta) {
+                    final index = value.toInt();
+                    if (index >= 0 && index < keys.length) {
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 8.0),
+                        child: Text(
+                          keys[index],
+                          style: AppTextStyles.labelSmall,
+                        ),
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 36, // Increased left reserved size
+                  getTitlesWidget: (value, meta) {
+                    if (value % 10 == 0) {
+                      return Text(
+                        value.toInt().toString(),
                         style: AppTextStyles.labelSmall,
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
               ),
+              topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+              rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
             ),
-            leftTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 30,
-                getTitlesWidget: (value, meta) {
-                  if (value % 10 == 0) {
-                    return Text(
-                      value.toInt().toString(),
-                      style: AppTextStyles.labelSmall,
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-            ),
-            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          ),
           gridData: FlGridData(
             show: true,
             drawVerticalLine: false,
@@ -99,6 +103,7 @@ class AgeChart extends StatelessWidget {
             );
           }),
         ),
+      ),
       ),
     );
   }

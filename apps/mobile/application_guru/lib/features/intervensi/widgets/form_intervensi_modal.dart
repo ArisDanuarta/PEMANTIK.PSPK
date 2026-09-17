@@ -81,6 +81,11 @@ class _FormIntervensiModalState extends ConsumerState<FormIntervensiModal> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Laporan intervensi berhasil disimpan!')),
       );
+    } else if (!success && mounted) {
+      final errorMsg = ref.read(intervensiProvider).error ?? 'Gagal menyimpan laporan';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
+      );
     }
   }
 

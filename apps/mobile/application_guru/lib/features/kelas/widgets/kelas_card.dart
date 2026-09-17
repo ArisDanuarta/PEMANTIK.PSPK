@@ -21,150 +21,155 @@ class KelasCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isSelected ? AppColors.birNavy : AppColors.border,
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: isSelected 
+                ? AppColors.birNavy.withValues(alpha: 0.15) 
+                : Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+        border: Border.all(
+          color: isSelected ? AppColors.birNavy : AppColors.border.withValues(alpha: 0.5),
           width: isSelected ? 2 : 1,
         ),
       ),
-      color: isSelected ? AppColors.birNavy.withValues(alpha: 0.03) : AppColors.surface,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Row(
+              // Hiasan lingakaran di pojok kanan atas
+              Positioned(
+                right: -20,
+                top: -20,
+                child: CircleAvatar(
+                  radius: 50,
+                  backgroundColor: isSelected 
+                      ? AppColors.birNavy.withValues(alpha: 0.05) 
+                      : AppColors.jingga.withValues(alpha: 0.05),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (onChanged != null)
+                        if (onChanged != null) ...[
                           Checkbox(
                             value: isSelected,
                             onChanged: onChanged,
                             activeColor: AppColors.birNavy,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                           ),
+                          const SizedBox(width: 4),
+                        ],
                         Container(
-                          padding: const EdgeInsets.all(8),
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
-                            color: AppColors.birNavy.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(8),
+                            gradient: LinearGradient(
+                              colors: [AppColors.birNavy.withValues(alpha: 0.8), AppColors.birNavy],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.birNavy.withValues(alpha: 0.3), 
+                                blurRadius: 8, 
+                                offset: const Offset(0, 4),
+                              )
+                            ],
                           ),
-                          child: const Icon(
-                            Icons.class_,
-                            color: AppColors.birNavy,
-                            size: 20,
-                          ),
+                          child: const Icon(Icons.class_rounded, color: Colors.white, size: 24),
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 16),
                         Expanded(
-                          child: Text(
-                            kelas.nama,
-                            style: AppTextStyles.heading3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _buildStatusBadge(kelas.statusSesi),
-                      const SizedBox(height: 8),
-                      if (isDownloaded)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.sukses.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.download_done, size: 12, color: AppColors.sukses),
-                              const SizedBox(width: 4),
                               Text(
-                                'Siap Offline',
-                                style: AppTextStyles.labelSmall.copyWith(color: AppColors.sukses, fontSize: 10),
+                                kelas.nama,
+                                style: AppTextStyles.heading3.copyWith(fontSize: 18),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                children: [
+                                  Icon(Icons.people, size: 14, color: AppColors.textMuted),
+                                  const SizedBox(width: 4),
+                                  Text('${kelas.jumlahSiswa} Siswa', style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                                  const SizedBox(width: 12),
+                                  Icon(Icons.task_alt, size: 14, color: AppColors.textMuted),
+                                  const SizedBox(width: 4),
+                                  Text('${kelas.jumlahSelesai} Selesai', style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted)),
+                                ],
                               ),
                             ],
                           ),
                         ),
-                    ],
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _buildStat(
-                    icon: Icons.people_outline,
-                    label: '${kelas.jumlahSiswa} Siswa',
-                  ),
-                  const SizedBox(width: 24),
-                  _buildStat(
-                    icon: Icons.check_circle_outline,
-                    label: '${kelas.jumlahSelesai} Selesai',
-                    color: AppColors.sukses,
-                  ),
-                ],
-              ),
-              if (kelas.terakhirSinkron != null) ...[
-                const SizedBox(height: 12),
-                const Divider(height: 1),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.sync,
-                      size: 14,
-                      color: AppColors.textMuted,
+                      ],
                     ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'Terakhir sinkron: ${_formatDateTime(kelas.terakhirSinkron!)}',
-                      style: AppTextStyles.labelSmall.copyWith(
-                        color: AppColors.textMuted,
-                      ),
+                    const SizedBox(height: 16),
+                    Container(height: 1, color: AppColors.border.withValues(alpha: 0.5)),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _buildStatusBadge(kelas.statusSesi),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: isDownloaded 
+                                ? AppColors.sukses.withValues(alpha: 0.1) 
+                                : AppColors.merahMarun.withValues(alpha: 0.05),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: isDownloaded 
+                                    ? AppColors.sukses.withValues(alpha: 0.2) 
+                                    : AppColors.merahMarun.withValues(alpha: 0.1)),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isDownloaded ? Icons.cloud_done_rounded : Icons.cloud_off_rounded,
+                                size: 14,
+                                color: isDownloaded ? AppColors.sukses : AppColors.merahMarun.withValues(alpha: 0.7),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isDownloaded ? 'Sudah Terdownload' : 'Belum Terdownload',
+                                style: AppTextStyles.labelSmall.copyWith(
+                                  color: isDownloaded ? AppColors.sukses : AppColors.merahMarun.withValues(alpha: 0.7),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ],
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildStat({
-    required IconData icon,
-    required String label,
-    Color color = AppColors.textPrimary,
-  }) {
-    return Row(
-      children: [
-        Icon(icon, size: 18, color: color),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: AppTextStyles.bodyMedium.copyWith(
-            color: color,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
     );
   }
 
@@ -200,9 +205,5 @@ class KelasCard extends StatelessWidget {
         ),
       ),
     );
-  }
-
-  String _formatDateTime(DateTime dt) {
-    return '${dt.day}/${dt.month}/${dt.year} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
   }
 }
