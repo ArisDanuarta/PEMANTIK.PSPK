@@ -83,7 +83,8 @@ class RecentSession {
 
 class TimelineStage {
   final String id;
-  final String namaFase;
+  final String namaFase;     // e.g. "Fase 1"
+  final String currentStage; // e.g. "proses_asesmen"
   final DateTime mulai;
   final DateTime selesai;
   final bool isAktif;
@@ -91,6 +92,7 @@ class TimelineStage {
   const TimelineStage({
     required this.id,
     required this.namaFase,
+    required this.currentStage,
     required this.mulai,
     required this.selesai,
     required this.isAktif,

@@ -140,7 +140,8 @@ class DashboardNotifier extends _$DashboardNotifier {
       for (var st in stagesRes) {
         timelineList.add(TimelineStage(
           id: st['id'].toString(),
-          namaFase: st['phase'].toString(),
+          namaFase: st['phase']?.toString() ?? 'Fase 1',
+          currentStage: st['current_stage']?.toString() ?? 'persiapan_akun',
           mulai: st['created_at'] != null
               ? DateTime.parse(st['created_at'].toString())
               : DateTime.now(),
