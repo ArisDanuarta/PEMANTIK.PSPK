@@ -23,27 +23,26 @@ class IntervensiNotifier extends _$IntervensiNotifier {
       
       final currentUserId = teacherSession['id'].toString();
 
-      // 1. Ambil data stages yang aktif
-      final stagesRes = await client
-          .from('school_assessment_stages')
-          .select('id, phase, current_stage');
-          
-      // Filter yang sedang di tahap intervensi
-      final activeStagesData = stagesRes.where((s) => s['current_stage'] == 'intervensi').toList();
+      final response = await client.functions.invoke(
+        'get-guru-data',
+        body: {'type': 'intervensi'},
+      );
 
-      // 2. Ambil riwayat laporan intervensi milik sekolah ini
-      final historyRes = await client
-          .from('interventions')
-          .select('id, phase, kondisi_awal, upaya_dilakukan, perubahan_signifikan, alasan_bermakna, created_at, stage_id, submitted_by, intervention_tag_links(intervention_tags(name))')
-          .order('created_at', ascending: false);
+      if (response.status != 200) {
+        throw Exception('Edge function error: ${response.status}');
+      }
+
+      final data = response.data as Map<String, dynamic>;
+      final activeStagesData = (data['activeStages'] as List<dynamic>?) ?? [];
+      final historyRes = (data['history'] as List<dynamic>?) ?? [];
 
       // Cek mana saja active stage yang sudah pernah kita (guru ini) submit
       final activeStagesList = <ActiveStageModel>[];
       
-      // Ambil stage unik (di web menggunakan Map by phase, kita ikuti)
+      // Ambil stage unik
       final uniquePhases = <String, Map<String, dynamic>>{};
       for (var st in activeStagesData) {
-         uniquePhases[st['phase'].toString()] = st;
+         uniquePhases[st['phase'].toString()] = st as Map<String, dynamic>;
       }
       
       for (var st in uniquePhases.values) {

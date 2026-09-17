@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/loading_spinner.dart';
 import '../../shared/widgets/empty_state.dart';
 
+import '../dashboard/dashboard_provider.dart';
 import 'intervensi_provider.dart';
 import 'intervensi_state.dart';
 import 'widgets/form_intervensi_modal.dart';
@@ -15,6 +16,10 @@ class IntervensiPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(intervensiProvider);
+    final dashboardState = ref.watch(dashboardProvider);
+
+    final isIntervensiActive = dashboardState.timelineStages.isNotEmpty &&
+        dashboardState.timelineStages.first.currentStage == 'intervensi';
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -24,7 +29,43 @@ class IntervensiPage extends ConsumerWidget {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      body: _buildBody(state, ref, context),
+      body: isIntervensiActive 
+          ? _buildBody(state, ref, context)
+          : _buildLockedState(),
+    );
+  }
+
+  Widget _buildLockedState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.lock_outline, size: 64, color: AppColors.textMuted),
+            const SizedBox(height: 24),
+            const Text(
+              'Belum Masuk Tahap Intervensi',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Halaman ini akan terbuka setelah pelaksanaan asesmen selesai dan ditutup (Tahap 4). Silakan selesaikan tahap asesmen di fase saat ini terlebih dahulu.',
+              style: TextStyle(
+                fontSize: 14,
+                color: AppColors.textMuted,
+                height: 1.5,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
