@@ -108,6 +108,40 @@ serve(async (req: Request) => {
       }, { headers: corsHeaders });
     }
 
+    if (dataType === 'intervensi') {
+      // === INTERVENSI DATA ===
+      // 1. Dapatkan school_id dari data guru
+      const { data: teacherProfile } = await adminClient
+        .from('teachers')
+        .select('school_id')
+        .eq('id', teacherId)
+        .single();
+        
+      const schoolId = teacherProfile?.school_id;
+      if (!schoolId) {
+        return Response.json({ activeStages: [], history: [] }, { headers: corsHeaders });
+      }
+
+      // 2. Ambil stage yang sedang intervensi
+      const { data: stagesData } = await adminClient
+        .from('school_assessment_stages')
+        .select('id, phase, current_stage')
+        .eq('school_id', schoolId)
+        .eq('current_stage', 'intervensi');
+
+      // 3. Ambil riwayat intervensi milik sekolah ini
+      const { data: historyData } = await adminClient
+        .from('interventions')
+        .select('id, phase, kondisi_awal, upaya_dilakukan, perubahan_signifikan, alasan_bermakna, created_at, stage_id, submitted_by, intervention_tag_links(intervention_tags(name))')
+        .eq('school_id', schoolId)
+        .order('created_at', { ascending: false });
+
+      return Response.json({
+        activeStages: stagesData ?? [],
+        history: historyData ?? []
+      }, { headers: corsHeaders });
+    }
+
     // === DASHBOARD DATA (default) ===
     if (classIds.length === 0) {
       return Response.json({
@@ -125,9 +159,9 @@ serve(async (req: Request) => {
         .select('id, gender, birth_date, ses_score, ses_class')
         .in('class_id', classIds),
       adminClient.from('school_assessment_stages')
-        .select()
+        .select('id, phase, current_stage, stage_updated_at, created_at')
         .order('created_at', { ascending: false })
-        .limit(3),
+        .limit(1),
     ]);
 
     const studentIds: string[] = (studentsRes.data ?? []).map((s: any) => s.id);
