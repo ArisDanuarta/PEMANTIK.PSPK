@@ -73,8 +73,13 @@ export default function IntervensiGuruClient({
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "0.75rem" }}>
             {uniqueActiveStages.map((st: any) => {
+              // Cari semua stage ID yang aktif untuk fase ini (mengatasi jika ada duplikat stage aktif di database)
+              const activeStageIdsForPhase = activeStages
+                .filter((s: any) => s.phase === st.phase)
+                .map((s: any) => s.id);
+
               const isSubmittedByUs = initialInterventions.some((i: any) =>
-                i.stage_id === st.id &&
+                activeStageIdsForPhase.includes(i.stage_id) &&
                 i.submitted_by === currentUserId
               );
               const hasCommunity = !!st.community_id;

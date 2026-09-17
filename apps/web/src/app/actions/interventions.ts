@@ -216,11 +216,21 @@ export async function submitInterventionAction(
     }
 
     // Cek apakah stage ini sudah bisa dipindah ke 'selesai'
-    // Ambil semua intervensi untuk stage ini
+    // 1. Ambil semua active stage IDs untuk phase ini
+    const { data: activeStagesForPhase } = await (supabase as any)
+      .from("school_assessment_stages")
+      .select("id")
+      .eq("school_id", payload.schoolId)
+      .eq("phase", payload.phase)
+      .eq("current_stage", "intervensi");
+      
+    const activeStageIds = (activeStagesForPhase || []).map((s: any) => s.id);
+
+    // Ambil semua intervensi untuk stage ini (termasuk duplikat active stages)
     const { data: allInterventions, error: allIntErr } = await (supabase as any)
       .from("interventions")
       .select("id, submitted_by, users(id, role)")
-      .eq("stage_id", payload.stageId);
+      .in("stage_id", activeStageIds.length > 0 ? activeStageIds : [payload.stageId]);
 
     // Ambil semua guru aktif di sekolah ini
     const { data: activeTeachers } = await (supabase as any)

@@ -47,16 +47,25 @@ class IntervensiNotifier extends _$IntervensiNotifier {
       }
       
       for (var st in uniquePhases.values) {
-        final stageId = st['id'].toString();
-        // Cek apakah di historyRes ada intervention dengan stage_id == st['id'] DAN submitted_by == currentUserId
-        final isSubmitted = historyRes.any((h) => 
-            h['stage_id']?.toString() == stageId && 
-            h['submitted_by']?.toString() == currentUserId
-        );
+        final phaseStr = st['phase'].toString();
+        
+        // Cari SEMUA stage id yang aktif untuk phase ini
+        final activeStageIdsForPhase = activeStagesData
+            .where((s) => s['phase'].toString() == phaseStr)
+            .map((s) => s['id'].toString())
+            .toList();
+
+        // Cek apakah di historyRes ada intervention dengan stage_id yang aktif DAN submitted_by == currentUserId
+        final isSubmitted = historyRes.any((h) {
+          final hStageId = h['stage_id']?.toString();
+          return hStageId != null && 
+                 activeStageIdsForPhase.contains(hStageId) && 
+                 h['submitted_by']?.toString() == currentUserId;
+        });
 
         activeStagesList.add(ActiveStageModel(
-          id: stageId,
-          phase: st['phase'].toString(),
+          id: st['id'].toString(), // Gunakan salah satu ID untuk submit
+          phase: phaseStr,
           isSubmittedByMe: isSubmitted,
         ));
       }
