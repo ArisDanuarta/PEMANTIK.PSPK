@@ -112,7 +112,7 @@ serve(async (req: Request) => {
       // === INTERVENSI DATA ===
       // 1. Dapatkan school_id dari data guru
       const { data: teacherProfile } = await adminClient
-        .from('teachers')
+        .from('users')
         .select('school_id')
         .eq('id', teacherId)
         .single();

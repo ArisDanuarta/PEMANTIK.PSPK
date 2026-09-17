@@ -18,7 +18,7 @@ class AgeChart extends StatelessWidget {
       child: BarChart(
         BarChartData(
           alignment: BarChartAlignment.spaceAround,
-          maxY: maxVal.toDouble() * 1.2,
+          maxY: maxVal == 0 ? 1.0 : (maxVal <= 5 ? maxVal.toDouble() + 2.0 : maxVal.toDouble() * 1.3),
           barTouchData: BarTouchData(
             enabled: false,
             touchTooltipData: BarTouchTooltipData(
