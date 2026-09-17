@@ -73,7 +73,7 @@ class SupabaseConfig {
     // agar Supabase Auth SDK bisa mengelola session secara normal
     await Supabase.initialize(
       url: supabaseUrl,
-      anonKey: supabaseAnonKey,
+      anonKey: supabaseAnonKey, // ignore: deprecated_member_use
     );
 
     // Jika ada session tersimpan, pulihkan sesi ke Supabase Auth

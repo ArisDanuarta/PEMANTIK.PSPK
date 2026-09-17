@@ -233,7 +233,7 @@ serve(async (req: Request) => {
       }, { headers: corsHeaders });
     }
 
-    const [classesRes, studentsRes, stagesRes] = await Promise.all([
+    const [_classesRes, studentsRes, stagesRes] = await Promise.all([
       adminClient.from('classes').select('id, name').in('id', classIds),
       adminClient.from('students')
         .select('id, gender, birth_date, ses_score, ses_class')

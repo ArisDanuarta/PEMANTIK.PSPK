@@ -1,3 +1,4 @@
+import 'dart:developer';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/supabase/supabase_client.dart';
@@ -162,7 +163,7 @@ class IntervensiNotifier extends _$IntervensiNotifier {
                   .single();
               tagId = fetchRes['id'];
             } catch (e2) {
-              print('Gagal resolve tag $trimmed: $e2');
+              log('Gagal resolve tag $trimmed: $e2');
             }
           }
 
@@ -173,7 +174,7 @@ class IntervensiNotifier extends _$IntervensiNotifier {
                 'tag_id': tagId,
               });
             } catch (e3) {
-              print('Gagal insert tag_link: $e3');
+              log('Gagal insert tag_link: $e3');
             }
           }
         }
@@ -183,9 +184,9 @@ class IntervensiNotifier extends _$IntervensiNotifier {
       await _fetchData();
       state = state.copyWith(isSubmitting: false);
       return true;
-    } catch (e, st) {
-      print('[IntervensiProvider] ERROR submitIntervensi: $e');
-      print('[IntervensiProvider] Stacktrace: $st');
+    } catch (e, stack) {
+      log('[IntervensiProvider] ERROR submitIntervensi: $e');
+      log('[IntervensiProvider] Stacktrace: $stack');
       state = state.copyWith(
         isSubmitting: false,
         error: 'Gagal menyimpan laporan: $e',
