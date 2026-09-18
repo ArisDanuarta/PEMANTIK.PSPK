@@ -13,6 +13,7 @@ import '../../core/database/app_database.dart';
 import 'services/fase_monitor_service.dart';
 
 import 'aktif_sesi_provider.dart';
+import 'sesi_stats_provider.dart';
 
 enum FaseStatus { aktif, selesai, belumDimulai }
 
@@ -158,6 +159,8 @@ class _SesiPageState extends ConsumerState<SesiPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildFaseInfoCard(sesi),
+                const SizedBox(height: 16),
+                _buildKesiapanDataCard(sesi),
                 const SizedBox(height: 24),
                 _buildServerStatusCard(isServerAktif, serverIpAsync),
                 const SizedBox(height: 32),
@@ -236,13 +239,9 @@ class _SesiPageState extends ConsumerState<SesiPage> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppColors.birNavy, Color(0xFF1A4A7A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AppColors.birNavy, // Fallback ke solid color
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [BoxShadow(color: AppColors.birNavy.withAlpha(60), blurRadius: 10, offset: const Offset(0, 4))],
+        // boxShadow dihapus sementara untuk menghindari GPU hang di ColorOS
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -295,6 +294,72 @@ class _SesiPageState extends ConsumerState<SesiPage> {
     );
   }
 
+  Widget _buildKesiapanDataCard(SesiTableData sesi) {
+    final statsAsync = ref.watch(sesiStatsProvider(sesi.id));
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.cloud_done, color: AppColors.birNavy, size: 20),
+              const SizedBox(width: 8),
+              Text('Kesiapan Data Offline', style: AppTextStyles.heading3),
+            ],
+          ),
+          const SizedBox(height: 16),
+          statsAsync.when(
+            data: (stats) {
+              return Row(
+                children: [
+                  Expanded(
+                    child: _buildStatItem(
+                      icon: Icons.article_outlined,
+                      title: 'Soal (Asesmen)',
+                      value: '${stats.totalSoal} Soal',
+                    ),
+                  ),
+                  Container(width: 1, height: 40, color: AppColors.border),
+                  Expanded(
+                    child: _buildStatItem(
+                      icon: Icons.people_outline,
+                      title: 'Akun Anak',
+                      value: '${stats.totalSiswa} Siswa',
+                    ),
+                  ),
+                ],
+              );
+            },
+            loading: () => const Center(child: Padding(
+              padding: EdgeInsets.all(8.0),
+              child: CircularProgressIndicator(),
+            )),
+            error: (e, _) => Text('Error: $e', style: const TextStyle(color: AppColors.merahMarun)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatItem({required IconData icon, required String title, required String value}) {
+    return Column(
+      children: [
+        Icon(icon, color: AppColors.textMuted, size: 24),
+        const SizedBox(height: 8),
+        Text(title, style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+        const SizedBox(height: 4),
+        Text(value, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.birNavy)),
+      ],
+    );
+  }
+
   Widget _buildServerStatusCard(bool isActive, AsyncValue<String?> serverIpAsync) {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -302,7 +367,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: isActive ? AppColors.sukses : AppColors.border),
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 8, offset: const Offset(0, 2))],
+        // boxShadow dihapus sementara untuk menghindari GPU hang di ColorOS
       ),
       child: Column(
         children: [
@@ -313,7 +378,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: isActive ? AppColors.sukses : AppColors.merahMarun,
-                  boxShadow: isActive ? [BoxShadow(color: AppColors.sukses.withAlpha(100), blurRadius: 6, spreadRadius: 2)] : [],
+                  // boxShadow dihapus sementara untuk menghindari GPU hang di ColorOS
                 ),
               ),
               const SizedBox(width: 12),

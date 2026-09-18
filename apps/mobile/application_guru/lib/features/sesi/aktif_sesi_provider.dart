@@ -11,16 +11,14 @@ class AktifSesiNotifier extends Notifier<AsyncValue<SesiTableData?>> {
 
   Future<void> _loadInitial() async {
     // Delay 500ms untuk membiarkan animasi transisi UI tab selesai.
-    // Ini mencegah deadlock MethodChannel native sqflite pada beberapa device Android.
     await Future.delayed(const Duration(milliseconds: 500));
     
     final db = ref.read(databaseProvider);
     try {
-      final sesi =
-          await (db.select(db.sesiTable)
-                ..where((t) => t.status.equals('aktif'))
-                ..limit(1))
-              .getSingleOrNull();
+      final sesi = await (db.select(db.sesiTable)
+            ..where((t) => t.status.equals('aktif'))
+            ..limit(1))
+          .getSingleOrNull();
       state = AsyncValue.data(sesi);
     } catch (e) {
       log('[AktifSesiNotifier] Error: $e');

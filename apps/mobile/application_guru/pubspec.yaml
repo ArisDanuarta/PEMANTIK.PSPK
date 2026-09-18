@@ -57,6 +57,7 @@ dependencies:
   sqflite: ^2.4.4
   drift_sqflite: ^2.0.1
   shared_preferences: ^2.5.5
+  sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
   flutter_test:

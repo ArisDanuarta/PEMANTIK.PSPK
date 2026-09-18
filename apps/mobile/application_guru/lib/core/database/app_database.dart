@@ -1,5 +1,8 @@
+import 'dart:io';
 import 'package:drift/drift.dart';
-import 'package:drift_sqflite/drift_sqflite.dart';
+import 'package:drift/native.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'tables/sesi_table.dart';
@@ -119,12 +122,15 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    return SqfliteQueryExecutor.inDatabaseFolder(
-      path: 'guru_offline.sqlite',
-      logStatements: true,
-    );
+    final dbFolder = await getApplicationDocumentsDirectory();
+    final file = File(p.join(dbFolder.path, 'guru_offline_v2.sqlite'));
+    
+    // Gunakan NativeDatabase via FFI di background isolate!
+    // Ini 100% membypass MethodChannel Android (penyebab utama ANR/Signal 3 di ColorOS)
+    return NativeDatabase.createInBackground(file);
   });
 }
 
