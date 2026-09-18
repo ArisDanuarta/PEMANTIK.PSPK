@@ -12,11 +12,7 @@ import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
 import 'services/fase_monitor_service.dart';
 
-// Provider untuk stream sesi aktif
-final aktifSesiStreamProvider = StreamProvider<SesiTableData?>((ref) {
-  final db = ref.watch(databaseProvider);
-  return (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull();
-});
+import 'aktif_sesi_provider.dart';
 
 enum FaseStatus { aktif, selesai, belumDimulai }
 
@@ -92,6 +88,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         ref.read(faseMonitorServiceProvider).stopMonitoring();
       }
       await ref.read(databaseProvider).tutupSesi(sesi.id);
+      ref.invalidate(aktifSesiProvider);
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -110,7 +107,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         ? ref.watch(serverIpProvider)
         : const AsyncValue<String?>.data(null);
         
-    final aktifSesiAsync = ref.watch(aktifSesiStreamProvider);
+    final aktifSesiAsync = ref.watch(aktifSesiProvider);
 
     ref.listen<MonitorNotification?>(monitorNotificationProvider, (prev, next) {
       if (next != null) {

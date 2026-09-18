@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/server/server_provider.dart';
 import '../../shell/server_status_provider.dart';
+import '../aktif_sesi_provider.dart';
 
 /// Service untuk memantau waktu sesi ujian (validUntil) secara background.
 /// Jika waktu habis, sesi akan ditutup secara otomatis, dan Local Server dimatikan.
@@ -81,6 +82,9 @@ class FaseMonitorService {
         
         // 2. Tutup Sesi di DB
         await db.tutupSesi(sesiAktif.id);
+        
+        // 3. Update UI
+        ref.invalidate(aktifSesiProvider);
 
         _showSnackbar('🚨 Sesi ujian telah ditutup otomatis karena batas waktu berakhir.', Colors.red.shade700);
       }

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/supabase/supabase_client.dart';
+import '../sesi/aktif_sesi_provider.dart';
 import 'kelas_state.dart';
 
 part 'kelas_provider.g.dart';
@@ -286,6 +287,9 @@ class KelasNotifier extends _$KelasNotifier {
         downloadedClassIds: newDownloaded,
         selectedClassIds: {}, // Reset seleksi setelah sukses
       );
+
+      // Refresh provider sesi aktif agar UI langsung terupdate
+      ref.invalidate(aktifSesiProvider);
 
     } catch (e) {
       log('[Kelas] Download Error: $e');
