@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:drift/drift.dart' as drift;
 
 import '../../core/server/server_provider.dart';
 import '../shell/server_status_provider.dart';
@@ -9,6 +10,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
 import 'services/sync_service.dart';
+import 'services/fase_monitor_service.dart';
 import 'package:uuid/uuid.dart';
 
 class SesiPage extends ConsumerStatefulWidget {
@@ -30,12 +32,14 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         // Matikan server
         await server.stop();
         ref.read(serverStatusProvider.notifier).setStopped();
+        ref.read(faseMonitorServiceProvider).stopMonitoring();
         // Update serverIp provider
         ref.invalidate(serverIpProvider);
       } else {
         // Hidupkan server
         await server.start();
         ref.read(serverStatusProvider.notifier).setActive();
+        ref.read(faseMonitorServiceProvider).startMonitoring();
         // Memaksa update IP
         ref.invalidate(serverIpProvider);
       }
@@ -61,6 +65,22 @@ class _SesiPageState extends ConsumerState<SesiPage> {
     final serverIpAsync = isServerAktif
         ? ref.watch(serverIpProvider)
         : const AsyncValue<String?>.data(null);
+
+    // Listen untuk Notifikasi Monitor (Timer/Auto-close)
+    ref.listen<MonitorNotification?>(monitorNotificationProvider, (prev, next) {
+      if (next != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(next.message, style: const TextStyle(fontWeight: FontWeight.bold)),
+            backgroundColor: next.backgroundColor,
+            duration: const Duration(seconds: 5),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        // Clear notif agar tidak muncul lagi jika rebuild
+        ref.read(monitorNotificationProvider.notifier).clear();
+      }
+    });
 
     return Scaffold(
       appBar: AppBar(
@@ -177,45 +197,80 @@ class _SesiPageState extends ConsumerState<SesiPage> {
 
   Widget _buildLiveMonitor() {
     final db = ref.watch(databaseProvider);
-    return StreamBuilder<List<SubmissionTableData>>(
-      stream: db.select(db.submissionTable).watch(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+    
+    return StreamBuilder<SesiTableData?>(
+      stream: (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull(),
+      builder: (context, sesiSnapshot) {
+        if (sesiSnapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
         }
-        final submissions = snapshot.data ?? [];
-        if (submissions.isEmpty) {
+        
+        final aktifSesi = sesiSnapshot.data;
+        if (aktifSesi == null) {
           return Card(
             child: Padding(
               padding: const EdgeInsets.all(32.0),
               child: Center(
-                child: Text('Belum ada siswa yang mengumpulkan jawaban.', style: AppTextStyles.bodyMedium),
+                child: Text('Tidak ada sesi aktif yang berjalan.', style: AppTextStyles.bodyMedium),
               ),
             ),
           );
         }
 
-        return ListView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: submissions.length,
-          itemBuilder: (context, index) {
-            final sub = submissions[index];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.primary,
-                  child: Icon(Icons.check, color: Colors.white),
+        // Gabungkan query submission dengan siswaOfflineTable untuk dapat nama asli
+        final liveQuery = db.select(db.submissionTable).join([
+          drift.leftOuterJoin(
+            db.siswaOfflineTable,
+            db.siswaOfflineTable.id.equalsExp(db.submissionTable.siswaId),
+          ),
+        ])..where(db.submissionTable.sesiId.equals(aktifSesi.id));
+
+        return StreamBuilder<List<drift.TypedResult>>(
+          stream: liveQuery.watch(),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final results = snapshot.data ?? [];
+            if (results.isEmpty) {
+              return Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(32.0),
+                  child: Center(
+                    child: Text('Belum ada siswa yang mengumpulkan jawaban.', style: AppTextStyles.bodyMedium),
+                  ),
                 ),
-                title: Text('Siswa ID: ${sub.siswaId}'),
-                subtitle: Text('Terkumpul: ${sub.submittedAt.toLocal().toString().split('.').first}'),
-                trailing: const Icon(Icons.cloud_done, color: Colors.green),
-              ),
+              );
+            }
+
+            return ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: results.length,
+              itemBuilder: (context, index) {
+                final row = results[index];
+                final sub = row.readTable(db.submissionTable);
+                final siswa = row.readTableOrNull(db.siswaOfflineTable);
+                
+                final nama = siswa?.namaLengkap ?? 'Siswa Tidak Dikenal';
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: AppColors.primary,
+                      child: Icon(Icons.check, color: Colors.white),
+                    ),
+                    title: Text(nama, style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text('Terkumpul: ${sub.submittedAt.toLocal().toString().split('.').first}'),
+                    trailing: const Icon(Icons.cloud_done, color: Colors.green),
+                  ),
+                );
+              },
             );
           },
         );
-      },
+      }
     );
   }
 
