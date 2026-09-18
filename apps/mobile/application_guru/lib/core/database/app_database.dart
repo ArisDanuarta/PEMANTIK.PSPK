@@ -21,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -29,9 +29,75 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
     },
     onUpgrade: (m, from, to) async {
-      // Migrasi akan ditambahkan seiring pengembangan
+      // Migrasi v1 → v2: tambah kolom baru ke tabel sesi
+      // Menggunakan ALTER TABLE ADD COLUMN agar data lama tidak hilang.
+      if (from < 2) {
+        await m.addColumn(sesiTable, sesiTable.accessId);
+        await m.addColumn(sesiTable, sesiTable.phaseRequestId);
+        await m.addColumn(sesiTable, sesiTable.validUntil);
+      }
     },
   );
+
+  // ─── Helper Methods: Manajemen Sesi ───────────────────────────────────────
+
+  /// Ambil sesi yang sedang aktif (status = 'aktif'), jika ada.
+  Future<SesiTableData?> getAktifSesi() async {
+    final query = select(sesiTable)
+      ..where((s) => s.status.equals('aktif'))
+      ..orderBy([(s) => OrderingTerm.desc(s.dimulaiPada)])
+      ..limit(1);
+    final results = await query.get();
+    return results.isEmpty ? null : results.first;
+  }
+
+  /// Tutup sesi berdasarkan ID — set status='selesai' dan catat waktu berakhir.
+  Future<int> tutupSesi(String sesiId) async {
+    return (update(sesiTable)..where((s) => s.id.equals(sesiId))).write(
+      SesiTableCompanion(
+        status: const Value('selesai'),
+        diakhiriPada: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// Tandai semua sesi aktif lain sebagai 'selesai' sebelum membuat sesi baru.
+  /// Dipanggil saat download offline baru dari halaman Kelas.
+  Future<void> archiveSesiLama() async {
+    await (update(sesiTable)..where((s) => s.status.equals('aktif'))).write(
+      SesiTableCompanion(
+        status: const Value('selesai'),
+        diakhiriPada: Value(DateTime.now()),
+      ),
+    );
+  }
+
+  /// Ambil semua submission untuk sesi tertentu (difilter per sesiId).
+  Stream<List<SubmissionTableData>> watchSubmissionsBySesi(String sesiId) {
+    return (select(submissionTable)
+          ..where((s) => s.sesiId.equals(sesiId))
+          ..orderBy([(s) => OrderingTerm.desc(s.submittedAt)]))
+        .watch();
+  }
+
+  /// Ambil nama siswa dari ID — untuk live monitor.
+  Future<String?> getNamaSiswa(String siswaId, String sesiId) async {
+    final q = select(siswaOfflineTable)
+      ..where((s) => s.id.equals(siswaId) & s.sesiId.equals(sesiId))
+      ..limit(1);
+    final results = await q.get();
+    return results.isEmpty ? null : results.first.namaLengkap;
+  }
+
+  /// Jumlah total siswa terdaftar dalam satu sesi.
+  Future<int> countSiswaBySesi(String sesiId) async {
+    final count = countAll();
+    final q = selectOnly(siswaOfflineTable)
+      ..addColumns([count])
+      ..where(siswaOfflineTable.sesiId.equals(sesiId));
+    final row = await q.getSingle();
+    return row.read(count) ?? 0;
+  }
 
   /// Hapus semua data lokal — dipanggil saat logout.
   Future<void> clearAllData() async {
@@ -58,3 +124,4 @@ final databaseProvider = Provider<AppDatabase>((ref) {
   ref.onDispose(db.close);
   return db;
 });
+

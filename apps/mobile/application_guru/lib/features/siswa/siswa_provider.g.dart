@@ -41,7 +41,7 @@ final class SiswaNotifierProvider
   }
 }
 
-String _$siswaNotifierHash() => r'57a259f0253d4407ce7bc18b6f10f38dedb88fe3';
+String _$siswaNotifierHash() => r'1b531276f78f47d88bf07ec9b3315590f3d9dd3a';
 
 abstract class _$SiswaNotifier extends $Notifier<SiswaState> {
   SiswaState build();

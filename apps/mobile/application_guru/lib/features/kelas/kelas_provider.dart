@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:convert';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:drift/drift.dart' as drift;
+import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../../../core/supabase/supabase_client.dart';
@@ -175,19 +176,46 @@ class KelasNotifier extends _$KelasNotifier {
       final questions = (data['questions'] as List<dynamic>?) ?? [];
       final students = (data['students'] as List<dynamic>?) ?? [];
 
+      // Metadata fase aktif dari edge function
+      final String faseNama = data['phase']?.toString() ?? 'Fase Tidak Diketahui';
+      final String? accessId = data['accessId']?.toString();
+      final String? phaseRequestId = data['phaseRequestId']?.toString();
+      final DateTime? validUntil = data['validUntil'] != null
+          ? DateTime.tryParse(data['validUntil'].toString())
+          : null;
+
       log('[Kelas] Berhasil unduh ${questions.length} soal dan ${students.length} siswa.');
+      log('[Kelas] Fase: $faseNama, accessId: $accessId, validUntil: $validUntil');
 
       final db = ref.read(databaseProvider);
       
-      // Gunakan batch untuk insert yang lebih cepat
+      // ⚠️ PENTING: Generate UUID unik untuk sesi ini — BUKAN nama fase!
+      // Ini memastikan setiap download menghasilkan sesi yang benar-benar terpisah.
+      final String newSesiId = const Uuid().v4();
+
+      // Archive sesi lama sebelum membuat sesi baru (isolasi data antar sesi)
+      await db.archiveSesiLama();
+
+      // Simpan metadata sesi baru ke database, terikat ke fase aktif Supabase
+      await db.into(db.sesiTable).insertOnConflictUpdate(
+        SesiTableCompanion.insert(
+          id: newSesiId,
+          kelasId: selectedList.first, // Kelas pertama sebagai referensi (multi-kelas)
+          kelasNama: '${selectedList.length} Kelas',
+          paketId: phaseRequestId ?? accessId ?? 'unknown',
+          paketNama: faseNama,
+          faseUjian: faseNama,
+          dimulaiPada: DateTime.now(),
+          accessId: drift.Value(accessId),
+          phaseRequestId: drift.Value(phaseRequestId),
+          validUntil: drift.Value(validUntil),
+        ),
+      );
+
+      // Gunakan batch untuk insert siswa dan soal dengan sesiId yang benar
       await db.batch((batch) {
-        // Hapus data lama yang relevan (misalnya kita ganti dengan soal baru, 
-        // tapi untuk sekarang kita clear saja semua soal dan siswa offline? 
-        // Lebih aman kita hanya tambahkan atau timpa jika ada conflict)
-        
-        // Simpan Soal
+        // Simpan Soal — gunakan newSesiId (UUID), bukan nama fase
         for (var q in questions) {
-          // Parse options if exists
           String opsiA = '';
           String opsiB = '';
           String opsiC = '';
@@ -201,7 +229,6 @@ class KelasNotifier extends _$KelasNotifier {
             if (opts.length > 3) opsiD = opts[3].toString();
           }
 
-          // Convert correctAnswer (bisa string/JSON, kita buat jadi string)
           String jawabanBenar = '';
           if (q['correct_answer'] != null) {
             if (q['correct_answer'] is Map || q['correct_answer'] is List) {
@@ -215,33 +242,32 @@ class KelasNotifier extends _$KelasNotifier {
             db.soalOfflineTable,
             SoalOfflineTableCompanion.insert(
               id: q['id'].toString(),
-              sesiId: data['phase'].toString(), // Gunakan nama fase sebagai sesiId
+              sesiId: newSesiId, // ✅ UUID yang benar
               pertanyaan: q['question_text']?.toString() ?? '',
               opsiA: opsiA,
               opsiB: opsiB,
               opsiC: opsiC,
               opsiD: drift.Value(opsiD),
               jawabanBenar: jawabanBenar,
-              nomorUrut: 0, // Belum ada urutan spesifik di schema baru
+              nomorUrut: (q['order_index'] as num?)?.toInt() ?? 0,
               levelId: drift.Value(q['level_id']?.toString()),
             ),
             mode: drift.InsertMode.insertOrReplace,
           );
         }
 
-        // Simpan Siswa
+        // Simpan Siswa — gunakan newSesiId (UUID) + nisn sebagai username
         final rng = math.Random();
         for (var s in students) {
-          // Generate 6 digit PIN string
           final pin = (rng.nextInt(900000) + 100000).toString();
 
           batch.insert(
             db.siswaOfflineTable,
             SiswaOfflineTableCompanion.insert(
               id: s['id'].toString(),
-              sesiId: data['phase'].toString(),
+              sesiId: newSesiId, // ✅ UUID yang benar
               namaLengkap: s['full_name']?.toString() ?? 'Tanpa Nama',
-              username: s['nisn']?.toString() ?? 'nisn_kosong',
+              username: s['nisn']?.toString() ?? 'siswa_${s['id'].toString().substring(0, 8)}',
               pin: pin,
               kelasId: s['class_id'].toString(),
             ),
@@ -256,7 +282,7 @@ class KelasNotifier extends _$KelasNotifier {
 
       state = state.copyWith(
         isDownloading: false, 
-        syncMessage: 'Berhasil mengunduh data untuk ${selectedList.length} kelas.',
+        syncMessage: 'Berhasil mengunduh data untuk ${selectedList.length} kelas. Sesi ujian siap!',
         downloadedClassIds: newDownloaded,
         selectedClassIds: {}, // Reset seleksi setelah sukses
       );

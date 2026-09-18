@@ -42,7 +42,7 @@ final class IntervensiNotifierProvider
 }
 
 String _$intervensiNotifierHash() =>
-    r'66b0cb6b791e728715567735d8189072799c8f09';
+    r'f2dc615178c44af528d9fcc6837436ea386afd59';
 
 abstract class _$IntervensiNotifier extends $Notifier<IntervensiState> {
   IntervensiState build();

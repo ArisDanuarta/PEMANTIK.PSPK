@@ -180,7 +180,7 @@ serve(async (req: Request) => {
       // 3. Ambil category_id dari assessment_phase_requests
       const { data: phaseReq } = await adminClient
         .from('assessment_phase_requests')
-        .select('category_id')
+        .select('category_id, valid_from, valid_until')
         .eq('id', activeStage.phase_request_id)
         .single();
 
@@ -191,6 +191,18 @@ serve(async (req: Request) => {
           message: 'Pengajuan fase tidak memiliki bank soal yang valid.'
         }, { headers: corsHeaders });
       }
+
+      // 3b. Cari assessment_access yang aktif untuk sekolah ini (target school)
+      const { data: accessData } = await adminClient
+        .from('assessment_access')
+        .select('id, valid_from, valid_until, is_active')
+        .eq('target_type', 'school')
+        .eq('target_id', schoolId)
+        .eq('category_id', phaseReq.category_id)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       // 4. Ambil question_levels dan questions
       const { data: levels } = await adminClient
@@ -217,6 +229,10 @@ serve(async (req: Request) => {
       return Response.json({
         success: true,
         phase: activeStage.phase,
+        // Metadata fase untuk disimpan di SQLite lokal guru
+        accessId: accessData?.id ?? null,
+        phaseRequestId: activeStage.phase_request_id,
+        validUntil: accessData?.valid_until ?? phaseReq?.valid_until ?? null,
         questions: questionsData,
         students: studentsData || []
       }, { headers: corsHeaders });

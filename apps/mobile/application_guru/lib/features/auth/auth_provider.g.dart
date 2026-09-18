@@ -43,7 +43,7 @@ final class AuthProvider extends $NotifierProvider<Auth, AuthState> {
   }
 }
 
-String _$authHash() => r'cd5f78a756e808812fac8f80eb4101aa17698f43';
+String _$authHash() => r'ad47db18af60ec112274c97122ad280e4519ad53';
 
 /// Provider autentikasi guru — Riverpod Notifier + keepAlive.
 

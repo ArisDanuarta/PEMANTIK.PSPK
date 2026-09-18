@@ -120,6 +120,39 @@ class $SesiTableTable extends SesiTable
     requiredDuringInsert: false,
     defaultValue: const Constant('aktif'),
   );
+  static const VerificationMeta _accessIdMeta = const VerificationMeta(
+    'accessId',
+  );
+  @override
+  late final GeneratedColumn<String> accessId = GeneratedColumn<String>(
+    'access_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phaseRequestIdMeta = const VerificationMeta(
+    'phaseRequestId',
+  );
+  @override
+  late final GeneratedColumn<String> phaseRequestId = GeneratedColumn<String>(
+    'phase_request_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _validUntilMeta = const VerificationMeta(
+    'validUntil',
+  );
+  @override
+  late final GeneratedColumn<DateTime> validUntil = GeneratedColumn<DateTime>(
+    'valid_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -132,6 +165,9 @@ class $SesiTableTable extends SesiTable
     diakhiriPada,
     isSynced,
     status,
+    accessId,
+    phaseRequestId,
+    validUntil,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -222,6 +258,27 @@ class $SesiTableTable extends SesiTable
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('access_id')) {
+      context.handle(
+        _accessIdMeta,
+        accessId.isAcceptableOrUnknown(data['access_id']!, _accessIdMeta),
+      );
+    }
+    if (data.containsKey('phase_request_id')) {
+      context.handle(
+        _phaseRequestIdMeta,
+        phaseRequestId.isAcceptableOrUnknown(
+          data['phase_request_id']!,
+          _phaseRequestIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('valid_until')) {
+      context.handle(
+        _validUntilMeta,
+        validUntil.isAcceptableOrUnknown(data['valid_until']!, _validUntilMeta),
+      );
+    }
     return context;
   }
 
@@ -271,6 +328,18 @@ class $SesiTableTable extends SesiTable
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      accessId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}access_id'],
+      ),
+      phaseRequestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase_request_id'],
+      ),
+      validUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}valid_until'],
+      ),
     );
   }
 
@@ -291,6 +360,17 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
   final DateTime? diakhiriPada;
   final bool isSynced;
   final String status;
+
+  /// ID dari assessment_access di Supabase — pengikat sesi ke fase resmi.
+  /// Nullable agar kompatibel dengan data sesi lama (schema v1).
+  final String? accessId;
+
+  /// ID dari assessment_phase_requests — untuk referensi laporan.
+  final String? phaseRequestId;
+
+  /// Cache waktu berakhir fase dari Supabase (valid_until).
+  /// Dipakai untuk countdown dan auto-close tanpa perlu query ulang.
+  final DateTime? validUntil;
   const SesiTableData({
     required this.id,
     required this.kelasId,
@@ -302,6 +382,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     this.diakhiriPada,
     required this.isSynced,
     required this.status,
+    this.accessId,
+    this.phaseRequestId,
+    this.validUntil,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -318,6 +401,15 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     }
     map['is_synced'] = Variable<bool>(isSynced);
     map['status'] = Variable<String>(status);
+    if (!nullToAbsent || accessId != null) {
+      map['access_id'] = Variable<String>(accessId);
+    }
+    if (!nullToAbsent || phaseRequestId != null) {
+      map['phase_request_id'] = Variable<String>(phaseRequestId);
+    }
+    if (!nullToAbsent || validUntil != null) {
+      map['valid_until'] = Variable<DateTime>(validUntil);
+    }
     return map;
   }
 
@@ -335,6 +427,15 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           : Value(diakhiriPada),
       isSynced: Value(isSynced),
       status: Value(status),
+      accessId: accessId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accessId),
+      phaseRequestId: phaseRequestId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(phaseRequestId),
+      validUntil: validUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(validUntil),
     );
   }
 
@@ -354,6 +455,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       diakhiriPada: serializer.fromJson<DateTime?>(json['diakhiriPada']),
       isSynced: serializer.fromJson<bool>(json['isSynced']),
       status: serializer.fromJson<String>(json['status']),
+      accessId: serializer.fromJson<String?>(json['accessId']),
+      phaseRequestId: serializer.fromJson<String?>(json['phaseRequestId']),
+      validUntil: serializer.fromJson<DateTime?>(json['validUntil']),
     );
   }
   @override
@@ -370,6 +474,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       'diakhiriPada': serializer.toJson<DateTime?>(diakhiriPada),
       'isSynced': serializer.toJson<bool>(isSynced),
       'status': serializer.toJson<String>(status),
+      'accessId': serializer.toJson<String?>(accessId),
+      'phaseRequestId': serializer.toJson<String?>(phaseRequestId),
+      'validUntil': serializer.toJson<DateTime?>(validUntil),
     };
   }
 
@@ -384,6 +491,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     Value<DateTime?> diakhiriPada = const Value.absent(),
     bool? isSynced,
     String? status,
+    Value<String?> accessId = const Value.absent(),
+    Value<String?> phaseRequestId = const Value.absent(),
+    Value<DateTime?> validUntil = const Value.absent(),
   }) => SesiTableData(
     id: id ?? this.id,
     kelasId: kelasId ?? this.kelasId,
@@ -395,6 +505,11 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     diakhiriPada: diakhiriPada.present ? diakhiriPada.value : this.diakhiriPada,
     isSynced: isSynced ?? this.isSynced,
     status: status ?? this.status,
+    accessId: accessId.present ? accessId.value : this.accessId,
+    phaseRequestId: phaseRequestId.present
+        ? phaseRequestId.value
+        : this.phaseRequestId,
+    validUntil: validUntil.present ? validUntil.value : this.validUntil,
   );
   SesiTableData copyWithCompanion(SesiTableCompanion data) {
     return SesiTableData(
@@ -412,6 +527,13 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           : this.diakhiriPada,
       isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
       status: data.status.present ? data.status.value : this.status,
+      accessId: data.accessId.present ? data.accessId.value : this.accessId,
+      phaseRequestId: data.phaseRequestId.present
+          ? data.phaseRequestId.value
+          : this.phaseRequestId,
+      validUntil: data.validUntil.present
+          ? data.validUntil.value
+          : this.validUntil,
     );
   }
 
@@ -427,7 +549,10 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           ..write('dimulaiPada: $dimulaiPada, ')
           ..write('diakhiriPada: $diakhiriPada, ')
           ..write('isSynced: $isSynced, ')
-          ..write('status: $status')
+          ..write('status: $status, ')
+          ..write('accessId: $accessId, ')
+          ..write('phaseRequestId: $phaseRequestId, ')
+          ..write('validUntil: $validUntil')
           ..write(')'))
         .toString();
   }
@@ -444,6 +569,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     diakhiriPada,
     isSynced,
     status,
+    accessId,
+    phaseRequestId,
+    validUntil,
   );
   @override
   bool operator ==(Object other) =>
@@ -458,7 +586,10 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           other.dimulaiPada == this.dimulaiPada &&
           other.diakhiriPada == this.diakhiriPada &&
           other.isSynced == this.isSynced &&
-          other.status == this.status);
+          other.status == this.status &&
+          other.accessId == this.accessId &&
+          other.phaseRequestId == this.phaseRequestId &&
+          other.validUntil == this.validUntil);
 }
 
 class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
@@ -472,6 +603,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
   final Value<DateTime?> diakhiriPada;
   final Value<bool> isSynced;
   final Value<String> status;
+  final Value<String?> accessId;
+  final Value<String?> phaseRequestId;
+  final Value<DateTime?> validUntil;
   final Value<int> rowid;
   const SesiTableCompanion({
     this.id = const Value.absent(),
@@ -484,6 +618,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     this.diakhiriPada = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.status = const Value.absent(),
+    this.accessId = const Value.absent(),
+    this.phaseRequestId = const Value.absent(),
+    this.validUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SesiTableCompanion.insert({
@@ -497,6 +634,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     this.diakhiriPada = const Value.absent(),
     this.isSynced = const Value.absent(),
     this.status = const Value.absent(),
+    this.accessId = const Value.absent(),
+    this.phaseRequestId = const Value.absent(),
+    this.validUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kelasId = Value(kelasId),
@@ -516,6 +656,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     Expression<DateTime>? diakhiriPada,
     Expression<bool>? isSynced,
     Expression<String>? status,
+    Expression<String>? accessId,
+    Expression<String>? phaseRequestId,
+    Expression<DateTime>? validUntil,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -529,6 +672,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
       if (diakhiriPada != null) 'diakhiri_pada': diakhiriPada,
       if (isSynced != null) 'is_synced': isSynced,
       if (status != null) 'status': status,
+      if (accessId != null) 'access_id': accessId,
+      if (phaseRequestId != null) 'phase_request_id': phaseRequestId,
+      if (validUntil != null) 'valid_until': validUntil,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -544,6 +690,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     Value<DateTime?>? diakhiriPada,
     Value<bool>? isSynced,
     Value<String>? status,
+    Value<String?>? accessId,
+    Value<String?>? phaseRequestId,
+    Value<DateTime?>? validUntil,
     Value<int>? rowid,
   }) {
     return SesiTableCompanion(
@@ -557,6 +706,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
       diakhiriPada: diakhiriPada ?? this.diakhiriPada,
       isSynced: isSynced ?? this.isSynced,
       status: status ?? this.status,
+      accessId: accessId ?? this.accessId,
+      phaseRequestId: phaseRequestId ?? this.phaseRequestId,
+      validUntil: validUntil ?? this.validUntil,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -594,6 +746,15 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (accessId.present) {
+      map['access_id'] = Variable<String>(accessId.value);
+    }
+    if (phaseRequestId.present) {
+      map['phase_request_id'] = Variable<String>(phaseRequestId.value);
+    }
+    if (validUntil.present) {
+      map['valid_until'] = Variable<DateTime>(validUntil.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -613,6 +774,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
           ..write('diakhiriPada: $diakhiriPada, ')
           ..write('isSynced: $isSynced, ')
           ..write('status: $status, ')
+          ..write('accessId: $accessId, ')
+          ..write('phaseRequestId: $phaseRequestId, ')
+          ..write('validUntil: $validUntil, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2142,6 +2306,9 @@ typedef $$SesiTableTableCreateCompanionBuilder =
       Value<DateTime?> diakhiriPada,
       Value<bool> isSynced,
       Value<String> status,
+      Value<String?> accessId,
+      Value<String?> phaseRequestId,
+      Value<DateTime?> validUntil,
       Value<int> rowid,
     });
 typedef $$SesiTableTableUpdateCompanionBuilder =
@@ -2156,6 +2323,9 @@ typedef $$SesiTableTableUpdateCompanionBuilder =
       Value<DateTime?> diakhiriPada,
       Value<bool> isSynced,
       Value<String> status,
+      Value<String?> accessId,
+      Value<String?> phaseRequestId,
+      Value<DateTime?> validUntil,
       Value<int> rowid,
     });
 
@@ -2215,6 +2385,21 @@ class $$SesiTableTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accessId => $composableBuilder(
+    column: $table.accessId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phaseRequestId => $composableBuilder(
+    column: $table.phaseRequestId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get validUntil => $composableBuilder(
+    column: $table.validUntil,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2277,6 +2462,21 @@ class $$SesiTableTableOrderingComposer
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get accessId => $composableBuilder(
+    column: $table.accessId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phaseRequestId => $composableBuilder(
+    column: $table.phaseRequestId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get validUntil => $composableBuilder(
+    column: $table.validUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SesiTableTableAnnotationComposer
@@ -2321,6 +2521,19 @@ class $$SesiTableTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get accessId =>
+      $composableBuilder(column: $table.accessId, builder: (column) => column);
+
+  GeneratedColumn<String> get phaseRequestId => $composableBuilder(
+    column: $table.phaseRequestId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get validUntil => $composableBuilder(
+    column: $table.validUntil,
+    builder: (column) => column,
+  );
 }
 
 class $$SesiTableTableTableManager
@@ -2364,6 +2577,9 @@ class $$SesiTableTableTableManager
                 Value<DateTime?> diakhiriPada = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> accessId = const Value.absent(),
+                Value<String?> phaseRequestId = const Value.absent(),
+                Value<DateTime?> validUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SesiTableCompanion(
                 id: id,
@@ -2376,6 +2592,9 @@ class $$SesiTableTableTableManager
                 diakhiriPada: diakhiriPada,
                 isSynced: isSynced,
                 status: status,
+                accessId: accessId,
+                phaseRequestId: phaseRequestId,
+                validUntil: validUntil,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2390,6 +2609,9 @@ class $$SesiTableTableTableManager
                 Value<DateTime?> diakhiriPada = const Value.absent(),
                 Value<bool> isSynced = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String?> accessId = const Value.absent(),
+                Value<String?> phaseRequestId = const Value.absent(),
+                Value<DateTime?> validUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SesiTableCompanion.insert(
                 id: id,
@@ -2402,6 +2624,9 @@ class $$SesiTableTableTableManager
                 diakhiriPada: diakhiriPada,
                 isSynced: isSynced,
                 status: status,
+                accessId: accessId,
+                phaseRequestId: phaseRequestId,
+                validUntil: validUntil,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
