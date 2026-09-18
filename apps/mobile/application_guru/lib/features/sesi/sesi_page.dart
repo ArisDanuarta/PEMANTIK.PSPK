@@ -12,6 +12,12 @@ import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
 import 'services/fase_monitor_service.dart';
 
+// Provider untuk stream sesi aktif
+final aktifSesiStreamProvider = StreamProvider<SesiTableData?>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull();
+});
+
 enum FaseStatus { aktif, selesai, belumDimulai }
 
 extension FaseStatusString on String? {
@@ -104,10 +110,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         ? ref.watch(serverIpProvider)
         : const AsyncValue<String?>.data(null);
         
-    final db = ref.watch(databaseProvider);
-    
-    // Watch current active session (bisa jadi null jika sudah ditutup semua)
-    final aktifSesiStream = (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull();
+    final aktifSesiAsync = ref.watch(aktifSesiStreamProvider);
 
     ref.listen<MonitorNotification?>(monitorNotificationProvider, (prev, next) {
       if (next != null) {
@@ -144,15 +147,10 @@ class _SesiPageState extends ConsumerState<SesiPage> {
                 ),
         ],
       ),
-      body: StreamBuilder<SesiTableData?>(
-        stream: aktifSesiStream,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final sesi = snapshot.data;
-          
+      body: aktifSesiAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (err, stack) => Center(child: Text('Error: $err', style: const TextStyle(color: AppColors.merahMarun))),
+        data: (sesi) {
           if (sesi == null) {
             return _buildEmptyState();
           }

@@ -21,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -35,6 +35,16 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(sesiTable, sesiTable.accessId);
         await m.addColumn(sesiTable, sesiTable.phaseRequestId);
         await m.addColumn(sesiTable, sesiTable.validUntil);
+      }
+      if (from < 3) {
+        // Drop dan buat ulang tabel karena SQLite tidak mendukung perubahan Primary Key secara langsung.
+        // Data lama dihapus karena fase sebelumnya dianggap sudah selesai dan kita butuh clean state
+        // untuk composite primary key (id, sesiId) yang baru.
+        await m.deleteTable(soalOfflineTable.actualTableName);
+        await m.createTable(soalOfflineTable);
+        
+        await m.deleteTable(siswaOfflineTable.actualTableName);
+        await m.createTable(siswaOfflineTable);
       }
     },
   );
