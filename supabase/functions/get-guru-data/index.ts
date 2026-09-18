@@ -108,17 +108,20 @@ serve(async (req: Request) => {
         sessions: sessionsData ?? [],
       }, { headers: corsHeaders });
     }
+    
+    if (!teacherId) throw new Error("No user ID found");
+
+    // Dapatkan school_id dari data guru secara global
+    const { data: teacherProfile } = await adminClient
+      .from('users')
+      .select('school_id')
+      .eq('id', teacherId)
+      .single();
+      
+    const schoolId = teacherProfile?.school_id;
 
     if (dataType === 'intervensi') {
       // === INTERVENSI DATA ===
-      // 1. Dapatkan school_id dari data guru
-      const { data: teacherProfile } = await adminClient
-        .from('users')
-        .select('school_id')
-        .eq('id', teacherId)
-        .single();
-        
-      const schoolId = teacherProfile?.school_id;
       if (!schoolId) {
         return Response.json({ activeStages: [], history: [] }, { headers: corsHeaders });
       }
@@ -148,15 +151,6 @@ serve(async (req: Request) => {
       if (!selectedClassIds || !Array.isArray(selectedClassIds) || selectedClassIds.length === 0) {
         return new Response(JSON.stringify({ error: "Invalid request. selectedClassIds is required." }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
-
-      // 1. Dapatkan school_id dari data guru
-      const { data: teacherProfile } = await adminClient
-        .from('users')
-        .select('school_id')
-        .eq('id', teacherId)
-        .single();
-        
-      const schoolId = teacherProfile?.school_id;
       if (!schoolId) {
         return new Response(JSON.stringify({ error: "Teacher doesn't belong to a school." }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
@@ -167,7 +161,9 @@ serve(async (req: Request) => {
         .select('phase_request_id, phase')
         .eq('school_id', schoolId)
         .eq('current_stage', 'proses_asesmen')
-        .single();
+        .order('stage_updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
 
       if (stageError || !activeStage || !activeStage.phase_request_id) {
         return Response.json({
@@ -256,6 +252,7 @@ serve(async (req: Request) => {
         .in('class_id', classIds),
       adminClient.from('school_assessment_stages')
         .select('id, phase, current_stage, stage_updated_at, created_at')
+        .eq('school_id', schoolId)
         .order('created_at', { ascending: false })
         .limit(1),
     ]);
