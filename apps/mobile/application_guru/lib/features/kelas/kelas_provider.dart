@@ -288,8 +288,8 @@ class KelasNotifier extends _$KelasNotifier {
         selectedClassIds: {}, // Reset seleksi setelah sukses
       );
 
-      // Refresh provider sesi aktif agar UI langsung terupdate
-      ref.invalidate(aktifSesiProvider);
+      // Refresh provider sesi aktif agar mengambil data terbaru dari database
+      ref.read(aktifSesiProvider.notifier).refresh();
 
     } catch (e) {
       log('[Kelas] Download Error: $e');

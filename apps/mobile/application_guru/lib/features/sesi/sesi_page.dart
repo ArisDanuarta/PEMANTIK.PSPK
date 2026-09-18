@@ -88,7 +88,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         ref.read(faseMonitorServiceProvider).stopMonitoring();
       }
       await ref.read(databaseProvider).tutupSesi(sesi.id);
-      ref.invalidate(aktifSesiProvider);
+      await ref.read(aktifSesiProvider.notifier).refresh();
       
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

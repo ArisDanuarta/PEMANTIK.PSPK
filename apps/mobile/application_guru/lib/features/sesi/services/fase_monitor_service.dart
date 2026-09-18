@@ -84,7 +84,7 @@ class FaseMonitorService {
         await db.tutupSesi(sesiAktif.id);
         
         // 3. Update UI
-        ref.invalidate(aktifSesiProvider);
+        ref.read(aktifSesiProvider.notifier).refresh();
 
         _showSnackbar('🚨 Sesi ujian telah ditutup otomatis karena batas waktu berakhir.', Colors.red.shade700);
       }
