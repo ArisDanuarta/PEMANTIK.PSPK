@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -9,9 +10,17 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
-import 'services/sync_service.dart';
 import 'services/fase_monitor_service.dart';
-import 'package:uuid/uuid.dart';
+
+enum FaseStatus { aktif, selesai, belumDimulai }
+
+extension FaseStatusString on String? {
+  FaseStatus toFaseStatus() {
+    if (this == 'aktif') return FaseStatus.aktif;
+    if (this == 'selesai') return FaseStatus.selesai;
+    return FaseStatus.belumDimulai;
+  }
+}
 
 class SesiPage extends ConsumerStatefulWidget {
   const SesiPage({super.key});
@@ -29,29 +38,59 @@ class _SesiPageState extends ConsumerState<SesiPage> {
       final server = ref.read(localServerProvider);
       
       if (isActive) {
-        // Matikan server
         await server.stop();
         ref.read(serverStatusProvider.notifier).setStopped();
         ref.read(faseMonitorServiceProvider).stopMonitoring();
-        // Update serverIp provider
         ref.invalidate(serverIpProvider);
       } else {
-        // Hidupkan server
         await server.start();
         ref.read(serverStatusProvider.notifier).setActive();
         ref.read(faseMonitorServiceProvider).startMonitoring();
-        // Memaksa update IP
         ref.invalidate(serverIpProvider);
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.merahMarun),
         );
       }
     } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _tutupSesi(SesiTableData sesi) async {
+    final konfirmasi = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Tutup Sesi Ujian?'),
+        content: const Text(
+            'Apakah Anda yakin ingin menutup sesi ini? Siswa tidak akan bisa lagi mengumpulkan jawaban dan server akan dimatikan.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Batal')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.merahMarun, foregroundColor: Colors.white),
+            child: const Text('Tutup Sesi'),
+          ),
+        ],
+      ),
+    );
+
+    if (konfirmasi == true && mounted) {
+      // Matikan server & tutup sesi
+      final server = ref.read(localServerProvider);
+      if (server.isRunning) {
+        await server.stop();
+        ref.read(serverStatusProvider.notifier).setStopped();
+        ref.read(faseMonitorServiceProvider).stopMonitoring();
+      }
+      await ref.read(databaseProvider).tutupSesi(sesi.id);
+      
       if (mounted) {
-        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Sesi berhasil ditutup secara manual.')),
+        );
       }
     }
   }
@@ -60,66 +99,203 @@ class _SesiPageState extends ConsumerState<SesiPage> {
   Widget build(BuildContext context) {
     final serverStatus = ref.watch(serverStatusProvider);
     final isServerAktif = serverStatus.isActive;
-    // Hanya ambil IP saat server aktif agar tidak memicu NetworkInterface.list()
-    // di awal startup yang bisa menyebabkan crash saat permission belum siap.
+    
     final serverIpAsync = isServerAktif
         ? ref.watch(serverIpProvider)
         : const AsyncValue<String?>.data(null);
+        
+    final db = ref.watch(databaseProvider);
+    
+    // Watch current active session (bisa jadi null jika sudah ditutup semua)
+    final aktifSesiStream = (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull();
 
-    // Listen untuk Notifikasi Monitor (Timer/Auto-close)
     ref.listen<MonitorNotification?>(monitorNotificationProvider, (prev, next) {
       if (next != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.message, style: const TextStyle(fontWeight: FontWeight.bold)),
-            backgroundColor: next.backgroundColor,
-            duration: const Duration(seconds: 5),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-        // Clear notif agar tidak muncul lagi jika rebuild
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(next.message, style: const TextStyle(fontWeight: FontWeight.bold)),
+              backgroundColor: next.backgroundColor,
+              duration: const Duration(seconds: 8),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
         ref.read(monitorNotificationProvider.notifier).clear();
       }
     });
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text('Sesi Ujian Offline', style: AppTextStyles.heading2),
+        backgroundColor: AppColors.birNavy,
+        foregroundColor: Colors.white,
         actions: [
           _isLoading
               ? const Padding(
                   padding: EdgeInsets.only(right: 20),
-                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)),
                 )
               : IconButton(
-                  icon: Icon(isServerAktif ? Icons.power_settings_new : Icons.power_settings_new),
-                  color: isServerAktif ? Colors.red : AppColors.primary,
+                  icon: Icon(isServerAktif ? Icons.stop : Icons.play_arrow),
+                  tooltip: isServerAktif ? 'Matikan Server' : 'Hidupkan Server',
                   onPressed: () => _toggleServer(isServerAktif),
                 ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+      body: StreamBuilder<SesiTableData?>(
+        stream: aktifSesiStream,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final sesi = snapshot.data;
+          
+          if (sesi == null) {
+            return _buildEmptyState();
+          }
+
+          return SingleChildScrollView(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildFaseInfoCard(sesi),
+                const SizedBox(height: 24),
+                _buildServerStatusCard(isServerAktif, serverIpAsync),
+                const SizedBox(height: 32),
+                
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const SectionHeader(title: 'Live Monitor'),
+                    if (isServerAktif) 
+                      const SizedBox(
+                        width: 16, height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                      )
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('Memantau siswa yang mengumpulkan jawaban', style: AppTextStyles.bodySmall),
+                const SizedBox(height: 16),
+                
+                if (isServerAktif) _buildLiveMonitor(sesi) else _buildServerOffMessage(),
+                
+                const SizedBox(height: 48),
+                
+                // Tombol tutup sesi manual
+                SizedBox(
+                  height: 52,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _tutupSesi(sesi),
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text('Tutup Sesi Manual'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.merahMarun,
+                      side: const BorderSide(color: AppColors.merahMarun),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _buildServerStatusCard(isServerAktif, serverIpAsync),
-            const SizedBox(height: 32),
-            if (!isServerAktif) ...[
-              const SectionHeader(title: 'Persiapan Sinkronisasi'),
-              const SizedBox(height: 4),
-              Text('Unduh data siswa dan soal sebelum memulai server', style: AppTextStyles.bodySmall),
-              const SizedBox(height: 16),
-              _buildSyncCard(),
-              const SizedBox(height: 32),
-            ],
-            const SectionHeader(title: 'Live Monitor Siswa'),
-            const SizedBox(height: 4),
-            Text('Memantau siswa yang mengumpulkan jawaban', style: AppTextStyles.bodySmall),
-            const SizedBox(height: 16),
-            if (isServerAktif) _buildLiveMonitor() else _buildServerOffMessage(),
+            Icon(Icons.inbox_outlined, size: 80, color: AppColors.textMuted.withAlpha(100)),
+            const SizedBox(height: 24),
+            Text(
+              'Tidak ada sesi aktif',
+              style: AppTextStyles.heading3.copyWith(color: AppColors.birNavy),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Silakan unduh data offline dari menu Kelas terlebih dahulu.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFaseInfoCard(SesiTableData sesi) {
+    final status = sesi.status.toFaseStatus();
+    final isAktif = status == FaseStatus.aktif;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.birNavy, Color(0xFF1A4A7A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [BoxShadow(color: AppColors.birNavy.withAlpha(60), blurRadius: 10, offset: const Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: isAktif ? AppColors.sukses : AppColors.merahMarun,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  isAktif ? 'AKTIF' : 'SELESAI',
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const Icon(Icons.school, color: Colors.white70),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            sesi.faseUjian,
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kelas: ${sesi.kelasNama}',
+            style: const TextStyle(color: Colors.white70, fontSize: 14),
+          ),
+          const SizedBox(height: 16),
+          const Divider(color: Colors.white24, height: 1),
+          const SizedBox(height: 12),
+          
+          if (sesi.validUntil != null)
+            Row(
+              children: [
+                const Icon(Icons.timer, color: AppColors.kuningEmas, size: 16),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _CountdownTimer(validUntil: sesi.validUntil!),
+                ),
+              ],
+            )
+          else
+            const Text('Tidak ada batas waktu sesi', style: TextStyle(color: Colors.white70, fontSize: 13)),
+        ],
       ),
     );
   }
@@ -128,241 +304,266 @@ class _SesiPageState extends ConsumerState<SesiPage> {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: isActive ? AppColors.surface : Colors.grey.shade50,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isActive ? AppColors.birNavyMuda : AppColors.border),
+        border: Border.all(color: isActive ? AppColors.sukses : AppColors.border),
+        boxShadow: [BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         children: [
           Row(
             children: [
               Container(
-                width: 16,
-                height: 16,
+                width: 12, height: 12,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: isActive ? Colors.green : Colors.red,
-                  boxShadow: isActive
-                      ? [BoxShadow(color: Colors.green.withAlpha(102), blurRadius: 8, spreadRadius: 2)]
-                      : [],
+                  color: isActive ? AppColors.sukses : AppColors.merahMarun,
+                  boxShadow: isActive ? [BoxShadow(color: AppColors.sukses.withAlpha(100), blurRadius: 6, spreadRadius: 2)] : [],
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 isActive ? 'Server Berjalan' : 'Server Mati',
                 style: AppTextStyles.heading3.copyWith(
-                  color: isActive ? Colors.green.shade700 : Colors.red.shade700,
+                  color: isActive ? AppColors.sukses : AppColors.merahMarun,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          if (isActive)
+          
+          if (isActive) ...[
+            const SizedBox(height: 24),
             serverIpAsync.when(
               data: (ip) {
                 if (ip == null) return const Text('Gagal mendapatkan IP Lokal. Pastikan WiFi terhubung.');
                 final serverUrl = 'http://$ip:8080';
                 return Column(
                   children: [
-                    QrImageView(
-                      data: serverUrl,
-                      version: QrVersions.auto,
-                      size: 200.0,
-                      backgroundColor: Colors.white,
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.background,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: QrImageView(
+                        data: serverUrl,
+                        version: QrVersions.auto,
+                        size: 180.0,
+                        backgroundColor: AppColors.background,
+                      ),
                     ),
                     const SizedBox(height: 16),
                     Text(
                       serverUrl,
-                      style: AppTextStyles.bodyLarge.copyWith(fontWeight: FontWeight.bold),
+                      style: AppTextStyles.bodyLarge.copyWith(fontWeight: FontWeight.bold, color: AppColors.birNavy),
                     ),
                     const SizedBox(height: 8),
-                    const Text('Minta siswa scan QR Code ini atau masukkan alamat di atas pada aplikasi mereka.', textAlign: TextAlign.center),
+                    const Text('Minta siswa scan QR Code ini dari aplikasi mereka.', textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
                   ],
                 );
               },
-              loading: () => const CircularProgressIndicator(),
-              error: (e, _) => Text('Error: $e'),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 20),
+                child: CircularProgressIndicator(),
+              ),
+              error: (e, _) => Text('Error: $e', style: const TextStyle(color: AppColors.merahMarun)),
             )
-          else
-            Text(
-              'Tekan tombol power di pojok kanan atas untuk menghidupkan server ujian.',
+          ] else ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Tekan tombol play (▶) di pojok kanan atas untuk menghidupkan server.',
               textAlign: TextAlign.center,
-              style: AppTextStyles.bodyMedium,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 14),
             ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildLiveMonitor() {
+  Widget _buildLiveMonitor(SesiTableData sesi) {
     final db = ref.watch(databaseProvider);
     
-    return StreamBuilder<SesiTableData?>(
-      stream: (db.select(db.sesiTable)..where((t) => t.status.equals('aktif'))..limit(1)).watchSingleOrNull(),
-      builder: (context, sesiSnapshot) {
-        if (sesiSnapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
+    // Gabungkan query submission dengan siswaOfflineTable untuk dapat nama asli
+    final liveQuery = db.select(db.submissionTable).join([
+      drift.leftOuterJoin(
+        db.siswaOfflineTable,
+        db.siswaOfflineTable.id.equalsExp(db.submissionTable.siswaId),
+      ),
+    ])..where(db.submissionTable.sesiId.equals(sesi.id));
+    
+    // Query jumlah total siswa untuk sesi ini
+    final totalSiswaFuture = db.countSiswaBySesi(sesi.id);
+
+    return FutureBuilder<int>(
+      future: totalSiswaFuture,
+      builder: (context, totalSnapshot) {
+        final int totalSiswa = totalSnapshot.hasData ? totalSnapshot.data! : 0;
         
-        final aktifSesi = sesiSnapshot.data;
-        if (aktifSesi == null) {
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(32.0),
-              child: Center(
-                child: Text('Tidak ada sesi aktif yang berjalan.', style: AppTextStyles.bodyMedium),
-              ),
-            ),
-          );
-        }
-
-        // Gabungkan query submission dengan siswaOfflineTable untuk dapat nama asli
-        final liveQuery = db.select(db.submissionTable).join([
-          drift.leftOuterJoin(
-            db.siswaOfflineTable,
-            db.siswaOfflineTable.id.equalsExp(db.submissionTable.siswaId),
-          ),
-        ])..where(db.submissionTable.sesiId.equals(aktifSesi.id));
-
         return StreamBuilder<List<drift.TypedResult>>(
           stream: liveQuery.watch(),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: Padding(
+                padding: EdgeInsets.all(20.0),
+                child: CircularProgressIndicator(),
+              ));
             }
+            
             final results = snapshot.data ?? [];
-            if (results.isEmpty) {
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(32.0),
-                  child: Center(
-                    child: Text('Belum ada siswa yang mengumpulkan jawaban.', style: AppTextStyles.bodyMedium),
+            final terkumpul = results.length;
+            
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Summary Counter
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.birNavyMuda,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text('Total Terkumpul', style: TextStyle(color: AppColors.birNavy, fontWeight: FontWeight.w600)),
+                      Text(
+                        '$terkumpul dari $totalSiswa Siswa',
+                        style: const TextStyle(color: AppColors.birNavy, fontWeight: FontWeight.bold, fontSize: 16),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }
-
-            return ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: results.length,
-              itemBuilder: (context, index) {
-                final row = results[index];
-                final sub = row.readTable(db.submissionTable);
-                final siswa = row.readTableOrNull(db.siswaOfflineTable);
                 
-                final nama = siswa?.namaLengkap ?? 'Siswa Tidak Dikenal';
-
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    leading: const CircleAvatar(
-                      backgroundColor: AppColors.primary,
-                      child: Icon(Icons.check, color: Colors.white),
+                // List Submissions
+                if (results.isEmpty)
+                  Card(
+                    elevation: 0,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.border)),
+                    child: const Padding(
+                      padding: EdgeInsets.all(32.0),
+                      child: Center(
+                        child: Text('Belum ada siswa yang mengumpulkan jawaban.', style: TextStyle(color: AppColors.textMuted)),
+                      ),
                     ),
-                    title: Text(nama, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Terkumpul: ${sub.submittedAt.toLocal().toString().split('.').first}'),
-                    trailing: const Icon(Icons.cloud_done, color: Colors.green),
+                  )
+                else
+                  ListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: results.length,
+                    itemBuilder: (context, index) {
+                      final row = results[index];
+                      final sub = row.readTable(db.submissionTable);
+                      final siswa = row.readTableOrNull(db.siswaOfflineTable);
+                      
+                      final nama = siswa?.namaLengkap ?? 'Siswa Tidak Dikenal';
+
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        elevation: 1,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.sukses.withAlpha(30),
+                            child: const Icon(Icons.check_circle, color: AppColors.sukses),
+                          ),
+                          title: Text(nama, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                          subtitle: Text(
+                            'Waktu: ${sub.submittedAt.toLocal().toString().split('.').first}',
+                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
+              ],
             );
           },
         );
-      }
+      },
     );
   }
 
   Widget _buildServerOffMessage() {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(32.0),
+      elevation: 0,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: AppColors.border)),
+      child: const Padding(
+        padding: EdgeInsets.all(32.0),
         child: Center(
-          child: Text('Nyalakan server untuk memantau siswa.', style: AppTextStyles.bodyMedium),
+          child: Text('Nyalakan server untuk memantau siswa secara live.', style: TextStyle(color: AppColors.textMuted)),
         ),
       ),
     );
   }
+}
 
-  Widget _buildSyncCard() {
-    final syncState = ref.watch(syncServiceProvider);
+/// Helper widget untuk countdown timer
+class _CountdownTimer extends StatefulWidget {
+  final DateTime validUntil;
+  const _CountdownTimer({required this.validUntil});
+
+  @override
+  State<_CountdownTimer> createState() => _CountdownTimerState();
+}
+
+class _CountdownTimerState extends State<_CountdownTimer> {
+  Timer? _timer;
+  late String _timeLeft;
+  bool _isExpired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateTime();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _updateTime() {
+    final now = DateTime.now();
+    final diff = widget.validUntil.difference(now);
     
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (syncState.error != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding: const EdgeInsets.all(12),
-                color: Colors.red.shade50,
-                child: Text(syncState.error!, style: const TextStyle(color: Colors.red)),
-              ),
-            if (syncState.isSyncing) ...[
-              LinearProgressIndicator(value: syncState.progress),
-              const SizedBox(height: 8),
-              Text(syncState.message, style: AppTextStyles.bodySmall, textAlign: TextAlign.center),
-            ] else ...[
-              const Text('Pastikan HP terhubung ke internet saat melakukan sinkronisasi.'),
-              const SizedBox(height: 16),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.sync),
-                label: const Text('Mulai Sinkronisasi Data'),
-                onPressed: () {
-                  _showSyncDialog(context);
-                },
-              ),
-              if (syncState.progress == 1.0)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8.0),
-                  child: Text('Sinkronisasi terakhir berhasil.', style: TextStyle(color: Colors.green), textAlign: TextAlign.center),
-                ),
-            ],
-          ],
-        ),
-      ),
-    );
+    if (diff.isNegative) {
+      if (!_isExpired && mounted) {
+        setState(() {
+          _isExpired = true;
+          _timeLeft = 'Waktu Habis';
+        });
+      }
+      return;
+    }
+    
+    final h = diff.inHours.toString().padLeft(2, '0');
+    final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
+    
+    if (mounted) {
+      setState(() {
+        _timeLeft = '$h:$m:$s tersisa';
+      });
+    }
   }
 
-  void _showSyncDialog(BuildContext context) {
-    // Sebagai MVP, kita gunakan form sederhana (tanpa dropdown dinamis Supabase dulu)
-    // agar sinkronisasi bisa langsung dites.
-    final kelasIdCtrl = TextEditingController(text: 'c0b89b43-xxxx');
-    final paketIdCtrl = TextEditingController(text: 'pkg-xxxx');
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Data Sinkronisasi'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Masukkan ID Kelas dan Paket Soal (MVP Hardcode test)'),
-            TextField(controller: kelasIdCtrl, decoration: const InputDecoration(labelText: 'Kelas ID')),
-            TextField(controller: paketIdCtrl, decoration: const InputDecoration(labelText: 'Paket ID')),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              final sesiId = const Uuid().v4();
-              ref.read(syncServiceProvider.notifier).syncSesiOffline(
-                sesiId: sesiId,
-                kelasId: kelasIdCtrl.text,
-                kelasNama: 'Kelas Testing',
-                paketId: paketIdCtrl.text,
-                paketNama: 'Paket Soal Testing',
-                faseUjian: 'Ujian Akhir Semester',
-              );
-            },
-            child: const Text('Sinkron'),
-          ),
-        ],
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _timeLeft,
+      style: TextStyle(
+        color: _isExpired ? AppColors.merahMarun : Colors.white,
+        fontSize: 13,
+        fontWeight: FontWeight.bold,
       ),
     );
   }

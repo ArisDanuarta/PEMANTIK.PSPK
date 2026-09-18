@@ -1010,7 +1010,7 @@ class $SoalOfflineTableTable extends SoalOfflineTable
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {id};
+  Set<GeneratedColumn> get $primaryKey => {id, sesiId};
   @override
   SoalOfflineTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';

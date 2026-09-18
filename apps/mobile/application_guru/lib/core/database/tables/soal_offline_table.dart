@@ -19,5 +19,5 @@ class SoalOfflineTable extends Table {
   TextColumn get kategoriId => text().nullable()();
 
   @override
-  Set<Column> get primaryKey => {id};
+  Set<Column> get primaryKey => {id, sesiId};
 }
