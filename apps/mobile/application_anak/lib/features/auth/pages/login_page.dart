@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/router/app_router.dart';
 import '../../../shared/widgets/pspk_dialog.dart';
 import '../providers/auth_provider.dart';
 import '../../../shared/widgets/numpad_widget.dart';
@@ -274,6 +275,25 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                               onConfirm: _handleLogin,
                               confirmEnabled: isConfirmEnabled,
                               isLoading: authState.isLoading,
+                            ),
+
+                            const SizedBox(height: 16),
+
+                            // Tombol Mode Ujian Offline
+                            OutlinedButton.icon(
+                              onPressed: () {
+                                Navigator.of(context).pushNamed(AppRouter.offlineConnect);
+                              },
+                              icon: const Icon(Icons.wifi_off, size: 18),
+                              label: const Text('Ujian Offline (via Server Guru)'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.birNavy,
+                                side: const BorderSide(color: AppColors.border),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
                             ),
                             
                             // Bottom SafeArea padding

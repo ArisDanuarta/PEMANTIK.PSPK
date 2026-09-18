@@ -41,7 +41,7 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
   final PageController _pageCtrl = PageController();
 
   List<OfflineSoal> _soal = [];
-  Map<String, String> _jawaban = {}; // soalId → pilihan
+  final Map<String, String> _jawaban = {}; // soalId → pilihan
   int _currentIndex = 0;
 
   bool _isLoading   = true;

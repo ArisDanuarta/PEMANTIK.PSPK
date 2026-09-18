@@ -7,16 +7,19 @@ import '../../features/assessment/pages/question_page.dart';
 import '../../features/assessment/pages/result_page.dart';
 import '../../features/onboarding/pages/onboarding_page.dart';
 import '../../features/profile/pages/edit_profile_page.dart';
+import '../../features/offline_ujian/pages/server_connect_page.dart';
 
 class AppRouter {
-  static const String login = '/login';
-  static const String home = '/home';
-  static const String onboarding = '/onboarding';
+  static const String login           = '/login';
+  static const String home            = '/home';
+  static const String onboarding      = '/onboarding';
   static const String assessmentLevels = '/assessment/levels';
   static const String assessmentLobby = '/assessment/lobby';
-  static const String questionPage = '/assessment/question';
-  static const String resultPage = '/assessment/result';
-  static const String editProfile = '/profile/edit';
+  static const String questionPage    = '/assessment/question';
+  static const String resultPage      = '/assessment/result';
+  static const String editProfile     = '/profile/edit';
+  /// Entry point mode offline — scan QR server guru
+  static const String offlineConnect  = '/offline/connect';
 
   static Route<dynamic> generateRoute(RouteSettings settings) {
     switch (settings.name) {
@@ -28,6 +31,8 @@ class AppRouter {
         return MaterialPageRoute(builder: (_) => const MainLayout());
       case editProfile:
         return MaterialPageRoute(builder: (_) => const EditProfilePage());
+      case offlineConnect:
+        return MaterialPageRoute(builder: (_) => const ServerConnectPage());
       case assessmentLevels:
         final categoryId = settings.arguments as String? ?? '';
         return MaterialPageRoute(

@@ -175,7 +175,7 @@ class OfflineApiClient {
 
   /// Kirim jawaban ke server guru.
   ///
-  /// [jawaban] = Map<soalId, pilihanJawaban> (contoh: {'abc-123': 'A', ...})
+  /// [jawaban] = Map<soalId, pilihanJawaban> (contoh: `{'abc-123': 'A', ...}`)
   Future<void> submitJawaban({
     required String siswaId,
     required String sesiId,
