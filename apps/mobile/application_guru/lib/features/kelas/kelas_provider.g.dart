@@ -41,7 +41,7 @@ final class KelasNotifierProvider
   }
 }
 
-String _$kelasNotifierHash() => r'39153cdf5e86fa5101c1042779065528478f65b9';
+String _$kelasNotifierHash() => r'676c2af134f7f07de7496c9f5a38dd31c3e70c55';
 
 abstract class _$KelasNotifier extends $Notifier<KelasState> {
   KelasState build();

@@ -328,9 +328,28 @@ class _SesiPageState extends ConsumerState<SesiPage> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            'Paket Asesmen: ${sesi.paketNama}',
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
+          Consumer(
+            builder: (context, ref, _) {
+              final statsAsync = ref.watch(sesiStatsProvider(sesi.id));
+              return statsAsync.maybeWhen(
+                data: (stats) {
+                  if (stats.packages.length > 1) {
+                    return Text(
+                      '${stats.packages.length} Paket: ${stats.packages.map((p) => p.nama).join(" • ")}',
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    );
+                  }
+                  return Text(
+                    'Paket Asesmen: ${sesi.paketNama}',
+                    style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  );
+                },
+                orElse: () => Text(
+                  'Paket Asesmen: ${sesi.paketNama}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 16),
           const Divider(color: Colors.white24, height: 1),
@@ -578,225 +597,402 @@ class _SesiPageState extends ConsumerState<SesiPage> {
     );
   }
 
-  /// 3. Detail Asesmen: Kategori Paket, Total Level, Total Soal, Rincian Level
+  /// 3. Detail Asesmen: Kategori Paket, Total Level, Total Soal, Rincian Tiap Paket
   Widget _buildAsesmenDetailCard(SesiTableData sesi) {
     final statsAsync = ref.watch(sesiStatsProvider(sesi.id));
 
+    return statsAsync.when(
+      data: (stats) {
+        final packages = stats.packages;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Section Header
+            SectionHeader(
+              title: 'Daftar Paket Asesmen Aktif',
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.birNavyMuda,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  packages.isNotEmpty ? '${packages.length} Paket Disetujui' : '1 Paket',
+                  style: const TextStyle(
+                    color: AppColors.birNavy,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Daftar seluruh paket asesmen yang aktif untuk sekolah/komunitas beserta status download offline.',
+              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+            ),
+            const SizedBox(height: 14),
+
+            // Ringkasan 4 Metrik Utama
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.border),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withAlpha(5),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildMetricTile(
+                      icon: Icons.folder_special_outlined,
+                      color: AppColors.birNavy,
+                      value: '${packages.isNotEmpty ? packages.length : 1}',
+                      unit: 'Paket Aktif',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMetricTile(
+                      icon: Icons.layers_outlined,
+                      color: AppColors.birTeal,
+                      value: '${stats.totalLevel}',
+                      unit: 'Total Level',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMetricTile(
+                      icon: Icons.assignment_outlined,
+                      color: AppColors.jingga,
+                      value: '${stats.totalSoal}',
+                      unit: 'Total Soal',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _buildMetricTile(
+                      icon: Icons.people_outline,
+                      color: AppColors.kuningEmas,
+                      value: '${stats.totalSiswa}',
+                      unit: 'Akun Siswa',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Daftar Card Tiap Paket Asesmen
+            if (packages.isNotEmpty)
+              ...packages.map((p) => _buildPaketCard(p))
+            else
+              _buildLegacyPaketCard(sesi, stats),
+          ],
+        );
+      },
+      loading: () => Container(
+        padding: const EdgeInsets.all(32),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: const Center(
+          child: Column(
+            children: [
+              CircularProgressIndicator(strokeWidth: 2.5),
+              SizedBox(height: 12),
+              Text(
+                'Memuat rincian paket asesmen...',
+                style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+      error: (e, _) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.gagalContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'Error memuat statistik asesmen: $e',
+          style: const TextStyle(color: AppColors.merahMarun),
+        ),
+      ),
+    );
+  }
+
+  /// Card Khusus untuk satu Paket Asesmen (Literasi, Numerasi, Uji Coba, dll)
+  Widget _buildPaketCard(PaketDetail p) {
+    final isNumerasi = p.subjectArea.toLowerCase() == 'numerasi';
+    final primaryColor = isNumerasi ? AppColors.birTeal : AppColors.jingga;
+    final bgLightColor = isNumerasi ? AppColors.birNavyMuda : AppColors.kuningMuda.withAlpha(40);
+    final icon = isNumerasi ? Icons.calculate_rounded : Icons.auto_stories_rounded;
+
     return Container(
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: p.isDownloaded ? AppColors.sukses.withAlpha(120) : AppColors.border,
+          width: p.isDownloaded ? 1.5 : 1.0,
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withAlpha(6),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header Kategori & Paket
-          Row(
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: true,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          leading: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: bgLightColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: primaryColor, size: 24),
+          ),
+          title: Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: AppColors.kuningEmas.withAlpha(30),
-                  borderRadius: BorderRadius.circular(12),
+                  color: primaryColor.withAlpha(25),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Icon(Icons.quiz_outlined, color: AppColors.jingga, size: 24),
+                child: Text(
+                  p.subjectArea.toUpperCase(),
+                  style: TextStyle(
+                    color: primaryColor,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.5,
+                  ),
+                ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: AppColors.suksesContainer,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: const Text(
-                            'PAKET AKTIF',
-                            style: TextStyle(color: AppColors.sukses, fontSize: 10, fontWeight: FontWeight.bold),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Data Siap Offline',
-                          style: TextStyle(color: AppColors.textMuted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      sesi.paketNama,
-                      style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ],
+                child: Text(
+                  p.nama,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                    color: AppColors.birNavy,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
           ),
-
-          const SizedBox(height: 18),
-          const Divider(color: AppColors.border, height: 1),
-          const SizedBox(height: 18),
-
-          // Ringkasan 3 Metrik Utama (Total Level, Total Soal, Total Siswa)
-          statsAsync.when(
-            data: (stats) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: p.isDownloaded ? AppColors.suksesContainer : AppColors.peringatanContainer,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(
-                        child: _buildMetricTile(
-                          icon: Icons.layers_outlined,
-                          color: AppColors.birNavy,
-                          value: '${stats.totalLevel}',
-                          unit: 'Total Level',
-                        ),
+                      Icon(
+                        p.isDownloaded ? Icons.check_circle_rounded : Icons.cloud_download_outlined,
+                        size: 13,
+                        color: p.isDownloaded ? AppColors.sukses : AppColors.peringatan,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _buildMetricTile(
-                          icon: Icons.assignment_outlined,
-                          color: AppColors.jingga,
-                          value: '${stats.totalSoal}',
-                          unit: 'Total Soal',
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _buildMetricTile(
-                          icon: Icons.people_outline,
-                          color: AppColors.birTeal,
-                          value: '${stats.totalSiswa}',
-                          unit: 'Akun Siswa',
+                      const SizedBox(width: 4),
+                      Text(
+                        p.isDownloaded
+                            ? 'Siap Offline (${p.soalDownloadedCount}/${p.totalSoal})'
+                            : 'Sebagian (${p.soalDownloadedCount}/${p.totalSoal})',
+                        style: TextStyle(
+                          color: p.isDownloaded ? AppColors.sukses : AppColors.peringatan,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
                     ],
                   ),
-
-                  const SizedBox(height: 22),
-                  const Divider(color: AppColors.border, height: 1),
-                  const SizedBox(height: 16),
-
-                  // Daftar Asesmen Tingkat (Level Breakdown)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Row(
-                        children: [
-                          Icon(Icons.format_list_bulleted_rounded, size: 18, color: AppColors.birNavy),
-                          SizedBox(width: 8),
-                          Text(
-                            'Daftar Tingkat (Level) Asesmen',
-                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.birNavy),
-                          ),
-                        ],
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  '${p.totalLevel} Level',
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 11, fontWeight: FontWeight.w600),
+                ),
+              ],
+            ),
+          ),
+          children: [
+            const Divider(color: AppColors.border, height: 1),
+            const SizedBox(height: 12),
+            if (p.levels.isEmpty)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 8.0),
+                child: Text('Belum ada data level soal.', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              )
+            else
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: p.levels.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final lvl = p.levels[index];
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: lvl.isDownloaded ? AppColors.border : AppColors.peringatan.withAlpha(80),
                       ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: AppColors.birNavyMuda,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '${stats.levels.length} Level',
-                          style: const TextStyle(color: AppColors.birNavy, fontSize: 11, fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-
-                  if (stats.levels.isEmpty)
-                    const Text('Belum ada data level soal.', style: TextStyle(color: AppColors.textMuted, fontSize: 12))
-                  else
-                    ListView.separated(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: stats.levels.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final lvl = stats.levels[index];
-                        return Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 32,
+                          height: 32,
                           decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.border),
+                            color: lvl.isDownloaded ? AppColors.birNavy : Colors.grey.shade400,
+                            borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Row(
+                          child: Center(
+                            child: Text(
+                              '${lvl.levelNumber}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
-                                width: 32,
-                                height: 32,
-                                decoration: BoxDecoration(
-                                  color: AppColors.birNavy,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    '${lvl.levelNumber}',
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
-                                  ),
-                                ),
+                              Text(
+                                'Level ${lvl.levelNumber}',
+                                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.birNavy),
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Level ${lvl.levelNumber}',
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.birNavy),
-                                    ),
-                                    Text(
-                                      'Tersimpan offline di HP',
-                                      style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: AppColors.kuningMuda.withAlpha(50),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  '${lvl.totalSoal} Soal',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                    color: AppColors.jingga,
-                                  ),
+                              Text(
+                                lvl.isDownloaded
+                                    ? 'Tersimpan offline (${lvl.soalDownloadedCount} Soal)'
+                                    : 'Belum terdownload (${lvl.soalDownloadedCount}/${lvl.totalSoal} Soal)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: lvl.isDownloaded ? Colors.grey.shade600 : AppColors.peringatan,
                                 ),
                               ),
                             ],
                           ),
-                        );
-                      },
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: lvl.isDownloaded
+                                ? AppColors.kuningMuda.withAlpha(50)
+                                : AppColors.peringatanContainer,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '${lvl.totalSoal} Soal',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                              color: lvl.isDownloaded ? AppColors.jingga : AppColors.peringatan,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                ],
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Fallback card untuk kompatibilitas data lama jika packages kosong
+  Widget _buildLegacyPaketCard(SesiTableData sesi, SesiStats stats) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(sesi.paketNama, style: AppTextStyles.heading3.copyWith(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: stats.levels.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 8),
+            itemBuilder: (context, index) {
+              final lvl = stats.levels[index];
+              return Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: AppColors.background,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: AppColors.birNavy,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '${lvl.levelNumber}',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Level ${lvl.levelNumber}',
+                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: AppColors.birNavy),
+                      ),
+                    ),
+                    Text(
+                      '${lvl.totalSoal} Soal',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.jingga),
+                    ),
+                  ],
+                ),
               );
             },
-            loading: () => const Padding(
-              padding: EdgeInsets.all(20.0),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-            error: (e, _) => Text('Error data statistik: $e', style: const TextStyle(color: AppColors.merahMarun)),
           ),
         ],
       ),

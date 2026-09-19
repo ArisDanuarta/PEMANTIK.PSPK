@@ -2270,6 +2270,477 @@ class SubmissionTableCompanion extends UpdateCompanion<SubmissionTableData> {
   }
 }
 
+class $PaketOfflineTableTable extends PaketOfflineTable
+    with TableInfo<$PaketOfflineTableTable, PaketOfflineTableData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PaketOfflineTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sesiIdMeta = const VerificationMeta('sesiId');
+  @override
+  late final GeneratedColumn<String> sesiId = GeneratedColumn<String>(
+    'sesi_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _namaMeta = const VerificationMeta('nama');
+  @override
+  late final GeneratedColumn<String> nama = GeneratedColumn<String>(
+    'nama',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _subjectAreaMeta = const VerificationMeta(
+    'subjectArea',
+  );
+  @override
+  late final GeneratedColumn<String> subjectArea = GeneratedColumn<String>(
+    'subject_area',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalLevelMeta = const VerificationMeta(
+    'totalLevel',
+  );
+  @override
+  late final GeneratedColumn<int> totalLevel = GeneratedColumn<int>(
+    'total_level',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _totalSoalMeta = const VerificationMeta(
+    'totalSoal',
+  );
+  @override
+  late final GeneratedColumn<int> totalSoal = GeneratedColumn<int>(
+    'total_soal',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelsJsonMeta = const VerificationMeta(
+    'levelsJson',
+  );
+  @override
+  late final GeneratedColumn<String> levelsJson = GeneratedColumn<String>(
+    'levels_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sesiId,
+    nama,
+    subjectArea,
+    totalLevel,
+    totalSoal,
+    levelsJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'paket_offline';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PaketOfflineTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('sesi_id')) {
+      context.handle(
+        _sesiIdMeta,
+        sesiId.isAcceptableOrUnknown(data['sesi_id']!, _sesiIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sesiIdMeta);
+    }
+    if (data.containsKey('nama')) {
+      context.handle(
+        _namaMeta,
+        nama.isAcceptableOrUnknown(data['nama']!, _namaMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_namaMeta);
+    }
+    if (data.containsKey('subject_area')) {
+      context.handle(
+        _subjectAreaMeta,
+        subjectArea.isAcceptableOrUnknown(
+          data['subject_area']!,
+          _subjectAreaMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_subjectAreaMeta);
+    }
+    if (data.containsKey('total_level')) {
+      context.handle(
+        _totalLevelMeta,
+        totalLevel.isAcceptableOrUnknown(data['total_level']!, _totalLevelMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_totalLevelMeta);
+    }
+    if (data.containsKey('total_soal')) {
+      context.handle(
+        _totalSoalMeta,
+        totalSoal.isAcceptableOrUnknown(data['total_soal']!, _totalSoalMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_totalSoalMeta);
+    }
+    if (data.containsKey('levels_json')) {
+      context.handle(
+        _levelsJsonMeta,
+        levelsJson.isAcceptableOrUnknown(data['levels_json']!, _levelsJsonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelsJsonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id, sesiId};
+  @override
+  PaketOfflineTableData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PaketOfflineTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sesiId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sesi_id'],
+      )!,
+      nama: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nama'],
+      )!,
+      subjectArea: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}subject_area'],
+      )!,
+      totalLevel: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_level'],
+      )!,
+      totalSoal: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}total_soal'],
+      )!,
+      levelsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}levels_json'],
+      )!,
+    );
+  }
+
+  @override
+  $PaketOfflineTableTable createAlias(String alias) {
+    return $PaketOfflineTableTable(attachedDatabase, alias);
+  }
+}
+
+class PaketOfflineTableData extends DataClass
+    implements Insertable<PaketOfflineTableData> {
+  final String id;
+  final String sesiId;
+  final String nama;
+  final String subjectArea;
+  final int totalLevel;
+  final int totalSoal;
+  final String levelsJson;
+  const PaketOfflineTableData({
+    required this.id,
+    required this.sesiId,
+    required this.nama,
+    required this.subjectArea,
+    required this.totalLevel,
+    required this.totalSoal,
+    required this.levelsJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['sesi_id'] = Variable<String>(sesiId);
+    map['nama'] = Variable<String>(nama);
+    map['subject_area'] = Variable<String>(subjectArea);
+    map['total_level'] = Variable<int>(totalLevel);
+    map['total_soal'] = Variable<int>(totalSoal);
+    map['levels_json'] = Variable<String>(levelsJson);
+    return map;
+  }
+
+  PaketOfflineTableCompanion toCompanion(bool nullToAbsent) {
+    return PaketOfflineTableCompanion(
+      id: Value(id),
+      sesiId: Value(sesiId),
+      nama: Value(nama),
+      subjectArea: Value(subjectArea),
+      totalLevel: Value(totalLevel),
+      totalSoal: Value(totalSoal),
+      levelsJson: Value(levelsJson),
+    );
+  }
+
+  factory PaketOfflineTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PaketOfflineTableData(
+      id: serializer.fromJson<String>(json['id']),
+      sesiId: serializer.fromJson<String>(json['sesiId']),
+      nama: serializer.fromJson<String>(json['nama']),
+      subjectArea: serializer.fromJson<String>(json['subjectArea']),
+      totalLevel: serializer.fromJson<int>(json['totalLevel']),
+      totalSoal: serializer.fromJson<int>(json['totalSoal']),
+      levelsJson: serializer.fromJson<String>(json['levelsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sesiId': serializer.toJson<String>(sesiId),
+      'nama': serializer.toJson<String>(nama),
+      'subjectArea': serializer.toJson<String>(subjectArea),
+      'totalLevel': serializer.toJson<int>(totalLevel),
+      'totalSoal': serializer.toJson<int>(totalSoal),
+      'levelsJson': serializer.toJson<String>(levelsJson),
+    };
+  }
+
+  PaketOfflineTableData copyWith({
+    String? id,
+    String? sesiId,
+    String? nama,
+    String? subjectArea,
+    int? totalLevel,
+    int? totalSoal,
+    String? levelsJson,
+  }) => PaketOfflineTableData(
+    id: id ?? this.id,
+    sesiId: sesiId ?? this.sesiId,
+    nama: nama ?? this.nama,
+    subjectArea: subjectArea ?? this.subjectArea,
+    totalLevel: totalLevel ?? this.totalLevel,
+    totalSoal: totalSoal ?? this.totalSoal,
+    levelsJson: levelsJson ?? this.levelsJson,
+  );
+  PaketOfflineTableData copyWithCompanion(PaketOfflineTableCompanion data) {
+    return PaketOfflineTableData(
+      id: data.id.present ? data.id.value : this.id,
+      sesiId: data.sesiId.present ? data.sesiId.value : this.sesiId,
+      nama: data.nama.present ? data.nama.value : this.nama,
+      subjectArea: data.subjectArea.present
+          ? data.subjectArea.value
+          : this.subjectArea,
+      totalLevel: data.totalLevel.present
+          ? data.totalLevel.value
+          : this.totalLevel,
+      totalSoal: data.totalSoal.present ? data.totalSoal.value : this.totalSoal,
+      levelsJson: data.levelsJson.present
+          ? data.levelsJson.value
+          : this.levelsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PaketOfflineTableData(')
+          ..write('id: $id, ')
+          ..write('sesiId: $sesiId, ')
+          ..write('nama: $nama, ')
+          ..write('subjectArea: $subjectArea, ')
+          ..write('totalLevel: $totalLevel, ')
+          ..write('totalSoal: $totalSoal, ')
+          ..write('levelsJson: $levelsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sesiId,
+    nama,
+    subjectArea,
+    totalLevel,
+    totalSoal,
+    levelsJson,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PaketOfflineTableData &&
+          other.id == this.id &&
+          other.sesiId == this.sesiId &&
+          other.nama == this.nama &&
+          other.subjectArea == this.subjectArea &&
+          other.totalLevel == this.totalLevel &&
+          other.totalSoal == this.totalSoal &&
+          other.levelsJson == this.levelsJson);
+}
+
+class PaketOfflineTableCompanion
+    extends UpdateCompanion<PaketOfflineTableData> {
+  final Value<String> id;
+  final Value<String> sesiId;
+  final Value<String> nama;
+  final Value<String> subjectArea;
+  final Value<int> totalLevel;
+  final Value<int> totalSoal;
+  final Value<String> levelsJson;
+  final Value<int> rowid;
+  const PaketOfflineTableCompanion({
+    this.id = const Value.absent(),
+    this.sesiId = const Value.absent(),
+    this.nama = const Value.absent(),
+    this.subjectArea = const Value.absent(),
+    this.totalLevel = const Value.absent(),
+    this.totalSoal = const Value.absent(),
+    this.levelsJson = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PaketOfflineTableCompanion.insert({
+    required String id,
+    required String sesiId,
+    required String nama,
+    required String subjectArea,
+    required int totalLevel,
+    required int totalSoal,
+    required String levelsJson,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sesiId = Value(sesiId),
+       nama = Value(nama),
+       subjectArea = Value(subjectArea),
+       totalLevel = Value(totalLevel),
+       totalSoal = Value(totalSoal),
+       levelsJson = Value(levelsJson);
+  static Insertable<PaketOfflineTableData> custom({
+    Expression<String>? id,
+    Expression<String>? sesiId,
+    Expression<String>? nama,
+    Expression<String>? subjectArea,
+    Expression<int>? totalLevel,
+    Expression<int>? totalSoal,
+    Expression<String>? levelsJson,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sesiId != null) 'sesi_id': sesiId,
+      if (nama != null) 'nama': nama,
+      if (subjectArea != null) 'subject_area': subjectArea,
+      if (totalLevel != null) 'total_level': totalLevel,
+      if (totalSoal != null) 'total_soal': totalSoal,
+      if (levelsJson != null) 'levels_json': levelsJson,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PaketOfflineTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sesiId,
+    Value<String>? nama,
+    Value<String>? subjectArea,
+    Value<int>? totalLevel,
+    Value<int>? totalSoal,
+    Value<String>? levelsJson,
+    Value<int>? rowid,
+  }) {
+    return PaketOfflineTableCompanion(
+      id: id ?? this.id,
+      sesiId: sesiId ?? this.sesiId,
+      nama: nama ?? this.nama,
+      subjectArea: subjectArea ?? this.subjectArea,
+      totalLevel: totalLevel ?? this.totalLevel,
+      totalSoal: totalSoal ?? this.totalSoal,
+      levelsJson: levelsJson ?? this.levelsJson,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sesiId.present) {
+      map['sesi_id'] = Variable<String>(sesiId.value);
+    }
+    if (nama.present) {
+      map['nama'] = Variable<String>(nama.value);
+    }
+    if (subjectArea.present) {
+      map['subject_area'] = Variable<String>(subjectArea.value);
+    }
+    if (totalLevel.present) {
+      map['total_level'] = Variable<int>(totalLevel.value);
+    }
+    if (totalSoal.present) {
+      map['total_soal'] = Variable<int>(totalSoal.value);
+    }
+    if (levelsJson.present) {
+      map['levels_json'] = Variable<String>(levelsJson.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PaketOfflineTableCompanion(')
+          ..write('id: $id, ')
+          ..write('sesiId: $sesiId, ')
+          ..write('nama: $nama, ')
+          ..write('subjectArea: $subjectArea, ')
+          ..write('totalLevel: $totalLevel, ')
+          ..write('totalSoal: $totalSoal, ')
+          ..write('levelsJson: $levelsJson, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2282,6 +2753,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SubmissionTableTable submissionTable = $SubmissionTableTable(
     this,
   );
+  late final $PaketOfflineTableTable paketOfflineTable =
+      $PaketOfflineTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2291,6 +2764,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     soalOfflineTable,
     siswaOfflineTable,
     submissionTable,
+    paketOfflineTable,
   ];
 }
 
@@ -3491,6 +3965,274 @@ typedef $$SubmissionTableTableProcessedTableManager =
       SubmissionTableData,
       PrefetchHooks Function()
     >;
+typedef $$PaketOfflineTableTableCreateCompanionBuilder =
+    PaketOfflineTableCompanion Function({
+      required String id,
+      required String sesiId,
+      required String nama,
+      required String subjectArea,
+      required int totalLevel,
+      required int totalSoal,
+      required String levelsJson,
+      Value<int> rowid,
+    });
+typedef $$PaketOfflineTableTableUpdateCompanionBuilder =
+    PaketOfflineTableCompanion Function({
+      Value<String> id,
+      Value<String> sesiId,
+      Value<String> nama,
+      Value<String> subjectArea,
+      Value<int> totalLevel,
+      Value<int> totalSoal,
+      Value<String> levelsJson,
+      Value<int> rowid,
+    });
+
+class $$PaketOfflineTableTableFilterComposer
+    extends Composer<_$AppDatabase, $PaketOfflineTableTable> {
+  $$PaketOfflineTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sesiId => $composableBuilder(
+    column: $table.sesiId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nama => $composableBuilder(
+    column: $table.nama,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get subjectArea => $composableBuilder(
+    column: $table.subjectArea,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalLevel => $composableBuilder(
+    column: $table.totalLevel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get totalSoal => $composableBuilder(
+    column: $table.totalSoal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get levelsJson => $composableBuilder(
+    column: $table.levelsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PaketOfflineTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $PaketOfflineTableTable> {
+  $$PaketOfflineTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sesiId => $composableBuilder(
+    column: $table.sesiId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nama => $composableBuilder(
+    column: $table.nama,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get subjectArea => $composableBuilder(
+    column: $table.subjectArea,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalLevel => $composableBuilder(
+    column: $table.totalLevel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get totalSoal => $composableBuilder(
+    column: $table.totalSoal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get levelsJson => $composableBuilder(
+    column: $table.levelsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PaketOfflineTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PaketOfflineTableTable> {
+  $$PaketOfflineTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sesiId =>
+      $composableBuilder(column: $table.sesiId, builder: (column) => column);
+
+  GeneratedColumn<String> get nama =>
+      $composableBuilder(column: $table.nama, builder: (column) => column);
+
+  GeneratedColumn<String> get subjectArea => $composableBuilder(
+    column: $table.subjectArea,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalLevel => $composableBuilder(
+    column: $table.totalLevel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get totalSoal =>
+      $composableBuilder(column: $table.totalSoal, builder: (column) => column);
+
+  GeneratedColumn<String> get levelsJson => $composableBuilder(
+    column: $table.levelsJson,
+    builder: (column) => column,
+  );
+}
+
+class $$PaketOfflineTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PaketOfflineTableTable,
+          PaketOfflineTableData,
+          $$PaketOfflineTableTableFilterComposer,
+          $$PaketOfflineTableTableOrderingComposer,
+          $$PaketOfflineTableTableAnnotationComposer,
+          $$PaketOfflineTableTableCreateCompanionBuilder,
+          $$PaketOfflineTableTableUpdateCompanionBuilder,
+          (
+            PaketOfflineTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $PaketOfflineTableTable,
+              PaketOfflineTableData
+            >,
+          ),
+          PaketOfflineTableData,
+          PrefetchHooks Function()
+        > {
+  $$PaketOfflineTableTableTableManager(
+    _$AppDatabase db,
+    $PaketOfflineTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PaketOfflineTableTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PaketOfflineTableTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PaketOfflineTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sesiId = const Value.absent(),
+                Value<String> nama = const Value.absent(),
+                Value<String> subjectArea = const Value.absent(),
+                Value<int> totalLevel = const Value.absent(),
+                Value<int> totalSoal = const Value.absent(),
+                Value<String> levelsJson = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PaketOfflineTableCompanion(
+                id: id,
+                sesiId: sesiId,
+                nama: nama,
+                subjectArea: subjectArea,
+                totalLevel: totalLevel,
+                totalSoal: totalSoal,
+                levelsJson: levelsJson,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sesiId,
+                required String nama,
+                required String subjectArea,
+                required int totalLevel,
+                required int totalSoal,
+                required String levelsJson,
+                Value<int> rowid = const Value.absent(),
+              }) => PaketOfflineTableCompanion.insert(
+                id: id,
+                sesiId: sesiId,
+                nama: nama,
+                subjectArea: subjectArea,
+                totalLevel: totalLevel,
+                totalSoal: totalSoal,
+                levelsJson: levelsJson,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PaketOfflineTableTable, PaketOfflineTableData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PaketOfflineTableTable,
+                    PaketOfflineTableData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PaketOfflineTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PaketOfflineTableTable,
+      PaketOfflineTableData,
+      $$PaketOfflineTableTableFilterComposer,
+      $$PaketOfflineTableTableOrderingComposer,
+      $$PaketOfflineTableTableAnnotationComposer,
+      $$PaketOfflineTableTableCreateCompanionBuilder,
+      $$PaketOfflineTableTableUpdateCompanionBuilder,
+      (
+        PaketOfflineTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $PaketOfflineTableTable,
+          PaketOfflineTableData
+        >,
+      ),
+      PaketOfflineTableData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -3503,4 +4245,6 @@ class $AppDatabaseManager {
       $$SiswaOfflineTableTableTableManager(_db, _db.siswaOfflineTable);
   $$SubmissionTableTableTableManager get submissionTable =>
       $$SubmissionTableTableTableManager(_db, _db.submissionTable);
+  $$PaketOfflineTableTableTableManager get paketOfflineTable =>
+      $$PaketOfflineTableTableTableManager(_db, _db.paketOfflineTable);
 }

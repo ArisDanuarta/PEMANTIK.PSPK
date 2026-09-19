@@ -155,82 +155,146 @@ serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: "Teacher doesn't belong to a school." }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       }
 
-      // 2. Cari active stage (proses_asesmen)
-      const { data: activeStage, error: stageError } = await adminClient
+      // 1. Ambil SEMUA active stages ('proses_asesmen') untuk sekolah ini
+      const { data: activeStages, error: stageError } = await adminClient
         .from('school_assessment_stages')
-        .select('phase_request_id, phase')
+        .select('id, phase_request_id, phase')
         .eq('school_id', schoolId)
         .eq('current_stage', 'proses_asesmen')
-        .order('stage_updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .order('stage_updated_at', { ascending: false });
 
-      if (stageError || !activeStage || !activeStage.phase_request_id) {
+      // 2. Ambil juga assessment_access yang aktif untuk sekolah ini
+      const { data: activeAccesses } = await adminClient
+        .from('assessment_access')
+        .select('id, category_id, valid_from, valid_until, is_active')
+        .eq('target_type', 'school')
+        .eq('target_id', schoolId)
+        .eq('is_active', true);
+
+      // Kumpulkan phase_request_id
+      const phaseRequestIds = (activeStages ?? []).map((s: any) => s.phase_request_id).filter(Boolean);
+      let phaseRequests: any[] = [];
+      if (phaseRequestIds.length > 0) {
+        const { data: prData } = await adminClient
+          .from('assessment_phase_requests')
+          .select('id, category_id, phase, valid_from, valid_until, status')
+          .in('id', phaseRequestIds);
+        phaseRequests = prData ?? [];
+      }
+
+      // Kumpulkan semua category_id unik
+      const categoryIdSet = new Set<string>();
+      phaseRequests.forEach((pr: any) => {
+        if (pr.category_id) categoryIdSet.add(pr.category_id);
+      });
+      (activeAccesses ?? []).forEach((acc: any) => {
+        if (acc.category_id) categoryIdSet.add(acc.category_id);
+      });
+      const categoryIds = Array.from(categoryIdSet);
+
+      if (categoryIds.length === 0) {
         return Response.json({
           success: false,
           error: 'FASE_BERAKHIR',
-          message: 'Fase asesmen sudah berakhir atau belum ada fase yang disetujui.'
+          message: 'Fase asesmen sudah berakhir atau belum ada paket fase yang disetujui.',
         }, { headers: corsHeaders });
       }
 
-      // 3. Ambil category_id dari assessment_phase_requests
-      const { data: phaseReq } = await adminClient
-        .from('assessment_phase_requests')
-        .select('category_id, valid_from, valid_until')
-        .eq('id', activeStage.phase_request_id)
-        .single();
+      // 3. Ambil data kategori (nama paket & subject_area)
+      const { data: categoriesData } = await adminClient
+        .from('question_categories')
+        .select('id, name, subject_area')
+        .in('id', categoryIds);
 
-      if (!phaseReq?.category_id) {
-        return Response.json({
-          success: false,
-          error: 'NO_CATEGORY',
-          message: 'Pengajuan fase tidak memiliki bank soal yang valid.'
-        }, { headers: corsHeaders });
-      }
+      const categories = categoriesData ?? [];
 
-      // 3b. Cari assessment_access yang aktif untuk sekolah ini (target school)
-      const { data: accessData } = await adminClient
-        .from('assessment_access')
-        .select('id, valid_from, valid_until, is_active')
-        .eq('target_type', 'school')
-        .eq('target_id', schoolId)
-        .eq('category_id', phaseReq.category_id)
-        .eq('is_active', true)
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      // 4. Ambil question_levels dan questions
-      const { data: levels } = await adminClient
+      // 4. Ambil semua level untuk seluruh kategori ini
+      const { data: levelsData } = await adminClient
         .from('question_levels')
-        .select('id')
-        .eq('category_id', phaseReq.category_id);
+        .select('id, category_id, level_number, time_limit_sec, passing_threshold')
+        .in('category_id', categoryIds)
+        .order('level_number', { ascending: true });
 
-      const levelIds = (levels || []).map((l: any) => l.id);
+      const levels = levelsData ?? [];
+      const levelIds = levels.map((l: any) => l.id);
+
+      // 5. Ambil semua soal untuk seluruh level
       let questionsData: any[] = [];
       if (levelIds.length > 0) {
         const { data: qData } = await adminClient
           .from('questions')
           .select('*')
           .in('level_id', levelIds);
-        questionsData = qData || [];
+        questionsData = qData ?? [];
       }
 
-      // 5. Ambil students
+      // Map level_id -> level info & category
+      const levelMap = new Map<string, any>();
+      levels.forEach((lvl: any) => levelMap.set(lvl.id, lvl));
+
+      const categoryMap = new Map<string, any>();
+      categories.forEach((cat: any) => categoryMap.set(cat.id, cat));
+
+      // Perkarya soal dengan category_id, category_name, dan level_number
+      const enrichedQuestions = questionsData.map((q: any) => {
+        const lvl = levelMap.get(q.level_id);
+        const cat = lvl ? categoryMap.get(lvl.category_id) : null;
+        return {
+          ...q,
+          category_id: lvl?.category_id ?? null,
+          category_name: cat?.name ?? '',
+          level_number: lvl?.level_number ?? 0,
+        };
+      });
+
+      // 6. Bentuk struktur packages lengkap untuk mobile
+      const packagesList = categories.map((cat: any) => {
+        const catLevels = levels.filter((l: any) => l.category_id === cat.id);
+        const catQuestions = enrichedQuestions.filter((q: any) => q.category_id === cat.id);
+
+        const pr = phaseRequests.find((p: any) => p.category_id === cat.id);
+        const acc = (activeAccesses ?? []).find((a: any) => a.category_id === cat.id);
+        const phaseName = pr?.phase ?? activeStages?.[0]?.phase ?? cat.name;
+        const validUntil = acc?.valid_until ?? pr?.valid_until ?? null;
+
+        return {
+          id: cat.id,
+          name: cat.name,
+          subject_area: cat.subject_area,
+          phase: phaseName,
+          access_id: acc?.id ?? null,
+          phase_request_id: pr?.id ?? null,
+          valid_until: validUntil,
+          total_levels: catLevels.length,
+          total_questions: catQuestions.length,
+          levels: catLevels.map((lvl: any) => ({
+            id: lvl.id,
+            level_number: lvl.level_number,
+            total_soal: catQuestions.filter((q: any) => q.level_id === lvl.id).length,
+          })),
+        };
+      });
+
+      // 7. Ambil siswa dari kelas yang dipilih
       const { data: studentsData } = await adminClient
         .from('students')
         .select('id, nisn, full_name, class_id, gender')
         .in('class_id', selectedClassIds);
 
+      const mainPhase = activeStages?.[0]?.phase ?? packagesList[0]?.phase ?? 'Asesmen';
+      const mainAccessId = activeAccesses?.[0]?.id ?? null;
+      const mainPhaseReqId = phaseRequests?.[0]?.id ?? null;
+      const mainValidUntil = activeAccesses?.[0]?.valid_until ?? phaseRequests?.[0]?.valid_until ?? null;
+
       return Response.json({
         success: true,
-        phase: activeStage.phase,
-        // Metadata fase untuk disimpan di SQLite lokal guru
-        accessId: accessData?.id ?? null,
-        phaseRequestId: activeStage.phase_request_id,
-        validUntil: accessData?.valid_until ?? phaseReq?.valid_until ?? null,
-        questions: questionsData,
-        students: studentsData || []
+        phase: mainPhase,
+        accessId: mainAccessId,
+        phaseRequestId: mainPhaseReqId,
+        validUntil: mainValidUntil,
+        packages: packagesList,
+        questions: enrichedQuestions,
+        students: studentsData || [],
       }, { headers: corsHeaders });
     }
 

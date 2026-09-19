@@ -9,6 +9,7 @@ import 'tables/sesi_table.dart';
 import 'tables/soal_offline_table.dart';
 import 'tables/siswa_offline_table.dart';
 import 'tables/submission_table.dart';
+import 'tables/paket_offline_table.dart';
 
 part 'app_database.g.dart';
 
@@ -23,13 +24,14 @@ String? _resolvedDbPath;
     SoalOfflineTable,
     SiswaOfflineTable,
     SubmissionTable,
+    PaketOfflineTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -53,6 +55,9 @@ class AppDatabase extends _$AppDatabase {
         
         await m.deleteTable(siswaOfflineTable.actualTableName);
         await m.createTable(siswaOfflineTable);
+      }
+      if (from < 4) {
+        await m.createTable(paketOfflineTable);
       }
     },
   );
@@ -115,6 +120,16 @@ class AppDatabase extends _$AppDatabase {
       ..where(siswaOfflineTable.sesiId.equals(sesiId));
     final row = await q.getSingle();
     return row.read(count) ?? 0;
+  }
+
+  /// Ambil daftar paket asesmen dalam satu sesi.
+  Future<List<PaketOfflineTableData>> getPaketBySesi(String sesiId) async {
+    return (select(paketOfflineTable)..where((p) => p.sesiId.equals(sesiId))).get();
+  }
+
+  /// Stream daftar paket asesmen dalam satu sesi.
+  Stream<List<PaketOfflineTableData>> watchPaketBySesi(String sesiId) {
+    return (select(paketOfflineTable)..where((p) => p.sesiId.equals(sesiId))).watch();
   }
 
   /// Hapus semua data lokal — dipanggil saat logout.

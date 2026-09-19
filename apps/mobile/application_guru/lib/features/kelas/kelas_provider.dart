@@ -197,6 +197,11 @@ class KelasNotifier extends _$KelasNotifier {
       // Archive sesi lama sebelum membuat sesi baru (isolasi data antar sesi)
       await db.archiveSesiLama();
 
+      final packagesData = (data['packages'] as List<dynamic>?) ?? [];
+      final String displayPaketNama = packagesData.isNotEmpty
+          ? packagesData.map((p) => p['name']?.toString() ?? '').where((n) => n.isNotEmpty).join(' • ')
+          : faseNama;
+
       // Simpan metadata sesi baru ke database, terikat ke fase aktif Supabase
       await db.into(db.sesiTable).insertOnConflictUpdate(
         SesiTableCompanion.insert(
@@ -204,7 +209,7 @@ class KelasNotifier extends _$KelasNotifier {
           kelasId: selectedList.first, // Kelas pertama sebagai referensi (multi-kelas)
           kelasNama: '${selectedList.length} Kelas',
           paketId: phaseRequestId ?? accessId ?? 'unknown',
-          paketNama: faseNama,
+          paketNama: displayPaketNama,
           faseUjian: faseNama,
           dimulaiPada: DateTime.now(),
           accessId: drift.Value(accessId),
@@ -213,9 +218,28 @@ class KelasNotifier extends _$KelasNotifier {
         ),
       );
 
-      // Gunakan batch untuk insert siswa dan soal dengan sesiId yang benar
+      // Gunakan batch untuk insert paket, soal, dan siswa dengan sesiId yang benar
       await db.batch((batch) {
-        // Simpan Soal — gunakan newSesiId (UUID), bukan nama fase
+        // 1. Simpan Metadata Seluruh Paket Asesmen Aktif
+        for (var p in packagesData) {
+          final pMap = p as Map<String, dynamic>;
+          final lvls = pMap['levels'] ?? [];
+          batch.insert(
+            db.paketOfflineTable,
+            PaketOfflineTableCompanion.insert(
+              id: pMap['id'].toString(),
+              sesiId: newSesiId,
+              nama: pMap['name']?.toString() ?? 'Paket Asesmen',
+              subjectArea: pMap['subject_area']?.toString() ?? 'literasi',
+              totalLevel: (pMap['total_levels'] as num?)?.toInt() ?? 0,
+              totalSoal: (pMap['total_questions'] as num?)?.toInt() ?? 0,
+              levelsJson: jsonEncode(lvls),
+            ),
+            mode: drift.InsertMode.insertOrReplace,
+          );
+        }
+
+        // 2. Simpan Soal — sertakan levelId dan kategoriId
         for (var q in questions) {
           String opsiA = '';
           String opsiB = '';
@@ -252,6 +276,7 @@ class KelasNotifier extends _$KelasNotifier {
               jawabanBenar: jawabanBenar,
               nomorUrut: (q['order_index'] as num?)?.toInt() ?? 0,
               levelId: drift.Value(q['level_id']?.toString()),
+              kategoriId: drift.Value(q['category_id']?.toString()),
             ),
             mode: drift.InsertMode.insertOrReplace,
           );
