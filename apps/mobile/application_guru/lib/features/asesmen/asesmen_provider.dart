@@ -224,6 +224,7 @@ class AsesmenNotifier extends Notifier<AsesmenState> {
       final accessId = data['accessId']?.toString();
       final phaseRequestId = data['phaseRequestId']?.toString();
       final validUntil = data['validUntil'] != null ? DateTime.tryParse(data['validUntil'].toString()) : null;
+      final schoolId = data['schoolId']?.toString();
 
       // Ambil sesi aktif yang ada atau buat baru
       var aktifSesi = await db.getAktifSesi();
@@ -242,10 +243,16 @@ class AsesmenNotifier extends Notifier<AsesmenState> {
             accessId: drift.Value(accessId),
             phaseRequestId: drift.Value(phaseRequestId),
             validUntil: drift.Value(validUntil),
+            schoolId: drift.Value(schoolId),
           ),
         );
       } else {
         sesiId = aktifSesi.id;
+        if (schoolId != null && aktifSesi.schoolId == null) {
+          await (db.update(db.sesiTable)..where((s) => s.id.equals(sesiId))).write(
+            SesiTableCompanion(schoolId: drift.Value(schoolId)),
+          );
+        }
       }
 
       state = state.copyWith(

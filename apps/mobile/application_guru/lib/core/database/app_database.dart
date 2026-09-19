@@ -10,6 +10,8 @@ import 'tables/soal_offline_table.dart';
 import 'tables/siswa_offline_table.dart';
 import 'tables/submission_table.dart';
 import 'tables/paket_offline_table.dart';
+import 'tables/offline_assessment_session_table.dart';
+import 'tables/offline_student_answer_table.dart';
 
 part 'app_database.g.dart';
 
@@ -25,13 +27,15 @@ String? _resolvedDbPath;
     SiswaOfflineTable,
     SubmissionTable,
     PaketOfflineTable,
+    OfflineAssessmentSessionTable,
+    OfflineStudentAnswerTable,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -58,6 +62,12 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 4) {
         await m.createTable(paketOfflineTable);
+      }
+      if (from < 5) {
+        await m.addColumn(sesiTable, sesiTable.schoolId);
+        await m.addColumn(siswaOfflineTable, siswaOfflineTable.schoolId);
+        await m.createTable(offlineAssessmentSessionTable);
+        await m.createTable(offlineStudentAnswerTable);
       }
     },
   );
@@ -130,6 +140,58 @@ class AppDatabase extends _$AppDatabase {
   /// Stream daftar paket asesmen dalam satu sesi.
   Stream<List<PaketOfflineTableData>> watchPaketBySesi(String sesiId) {
     return (select(paketOfflineTable)..where((p) => p.sesiId.equals(sesiId))).watch();
+  }
+
+  // ─── Helper Methods: Sesi & Jawaban Asesmen Offline (1:1 Supabase) ────────
+
+  /// Simpan atau perbarui sesi asesmen per level siswa offline.
+  Future<void> saveOfflineAssessmentSession(OfflineAssessmentSessionTableCompanion session) async {
+    await into(offlineAssessmentSessionTable).insertOnConflictUpdate(session);
+  }
+
+  /// Simpan jawaban butir soal per level siswa offline.
+  Future<void> saveOfflineStudentAnswer(OfflineStudentAnswerTableCompanion answer) async {
+    await into(offlineStudentAnswerTable).insertOnConflictUpdate(answer);
+  }
+
+  /// Ambil semua sesi asesmen offline untuk siswa tertentu dalam satu sesi guru.
+  Future<List<OfflineAssessmentSessionTableData>> getStudentOfflineSessions({
+    required String studentId,
+    required String sesiId,
+  }) async {
+    return (select(offlineAssessmentSessionTable)
+      ..where((s) => s.studentId.equals(studentId) & s.sesiId.equals(sesiId))
+      ..orderBy([(s) => OrderingTerm(expression: s.completedAt, mode: OrderingMode.asc)]))
+      .get();
+  }
+
+  /// Ambil seluruh sesi yang belum disinkronkan ke Supabase.
+  Future<List<OfflineAssessmentSessionTableData>> getUnsyncedOfflineSessions() async {
+    return (select(offlineAssessmentSessionTable)..where((s) => s.isSynced.equals(false))).get();
+  }
+
+  /// Ambil seluruh butir jawaban untuk suatu ID sesi.
+  Future<List<OfflineStudentAnswerTableData>> getAnswersBySessionId(String sessionId) async {
+    return (select(offlineStudentAnswerTable)..where((a) => a.sessionId.equals(sessionId))).get();
+  }
+
+  /// Tandai sesi dan jawaban terkait sebagai 'synced'.
+  Future<void> markSessionAsSynced(String sessionId) async {
+    await transaction(() async {
+      await (update(offlineAssessmentSessionTable)..where((s) => s.id.equals(sessionId))).write(
+        OfflineAssessmentSessionTableCompanion(
+          isSynced: const Value(true),
+          syncStatus: const Value('synced'),
+          syncedAt: Value(DateTime.now()),
+        ),
+      );
+      await (update(offlineStudentAnswerTable)..where((a) => a.sessionId.equals(sessionId))).write(
+        const OfflineStudentAnswerTableCompanion(
+          isSynced: Value(true),
+          syncStatus: Value('synced'),
+        ),
+      );
+    });
   }
 
   /// Hapus semua data lokal — dipanggil saat logout.

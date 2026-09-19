@@ -12,6 +12,7 @@ class SiswaOfflineTable extends Table {
   TextColumn get username => text()();
   TextColumn get pin => text()();        // PIN 4-6 digit unik per sesi
   TextColumn get kelasId => text()();
+  TextColumn get schoolId => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id, sesiId};

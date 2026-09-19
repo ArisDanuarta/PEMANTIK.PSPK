@@ -29,6 +29,9 @@ class SesiTable extends Table {
   /// Dipakai untuk countdown dan auto-close tanpa perlu query ulang.
   DateTimeColumn get validUntil => dateTime().nullable()();
 
+  /// ID sekolah dari Supabase untuk keperluan relasi assessment_sessions
+  TextColumn get schoolId => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
 }

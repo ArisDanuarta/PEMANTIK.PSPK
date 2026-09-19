@@ -153,6 +153,17 @@ class $SesiTableTable extends SesiTable
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _schoolIdMeta = const VerificationMeta(
+    'schoolId',
+  );
+  @override
+  late final GeneratedColumn<String> schoolId = GeneratedColumn<String>(
+    'school_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -168,6 +179,7 @@ class $SesiTableTable extends SesiTable
     accessId,
     phaseRequestId,
     validUntil,
+    schoolId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -279,6 +291,12 @@ class $SesiTableTable extends SesiTable
         validUntil.isAcceptableOrUnknown(data['valid_until']!, _validUntilMeta),
       );
     }
+    if (data.containsKey('school_id')) {
+      context.handle(
+        _schoolIdMeta,
+        schoolId.isAcceptableOrUnknown(data['school_id']!, _schoolIdMeta),
+      );
+    }
     return context;
   }
 
@@ -340,6 +358,10 @@ class $SesiTableTable extends SesiTable
         DriftSqlType.dateTime,
         data['${effectivePrefix}valid_until'],
       ),
+      schoolId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}school_id'],
+      ),
     );
   }
 
@@ -371,6 +393,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
   /// Cache waktu berakhir fase dari Supabase (valid_until).
   /// Dipakai untuk countdown dan auto-close tanpa perlu query ulang.
   final DateTime? validUntil;
+
+  /// ID sekolah dari Supabase untuk keperluan relasi assessment_sessions
+  final String? schoolId;
   const SesiTableData({
     required this.id,
     required this.kelasId,
@@ -385,6 +410,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     this.accessId,
     this.phaseRequestId,
     this.validUntil,
+    this.schoolId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -409,6 +435,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     }
     if (!nullToAbsent || validUntil != null) {
       map['valid_until'] = Variable<DateTime>(validUntil);
+    }
+    if (!nullToAbsent || schoolId != null) {
+      map['school_id'] = Variable<String>(schoolId);
     }
     return map;
   }
@@ -436,6 +465,9 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       validUntil: validUntil == null && nullToAbsent
           ? const Value.absent()
           : Value(validUntil),
+      schoolId: schoolId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(schoolId),
     );
   }
 
@@ -458,6 +490,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       accessId: serializer.fromJson<String?>(json['accessId']),
       phaseRequestId: serializer.fromJson<String?>(json['phaseRequestId']),
       validUntil: serializer.fromJson<DateTime?>(json['validUntil']),
+      schoolId: serializer.fromJson<String?>(json['schoolId']),
     );
   }
   @override
@@ -477,6 +510,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       'accessId': serializer.toJson<String?>(accessId),
       'phaseRequestId': serializer.toJson<String?>(phaseRequestId),
       'validUntil': serializer.toJson<DateTime?>(validUntil),
+      'schoolId': serializer.toJson<String?>(schoolId),
     };
   }
 
@@ -494,6 +528,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     Value<String?> accessId = const Value.absent(),
     Value<String?> phaseRequestId = const Value.absent(),
     Value<DateTime?> validUntil = const Value.absent(),
+    Value<String?> schoolId = const Value.absent(),
   }) => SesiTableData(
     id: id ?? this.id,
     kelasId: kelasId ?? this.kelasId,
@@ -510,6 +545,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
         ? phaseRequestId.value
         : this.phaseRequestId,
     validUntil: validUntil.present ? validUntil.value : this.validUntil,
+    schoolId: schoolId.present ? schoolId.value : this.schoolId,
   );
   SesiTableData copyWithCompanion(SesiTableCompanion data) {
     return SesiTableData(
@@ -534,6 +570,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
       validUntil: data.validUntil.present
           ? data.validUntil.value
           : this.validUntil,
+      schoolId: data.schoolId.present ? data.schoolId.value : this.schoolId,
     );
   }
 
@@ -552,7 +589,8 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           ..write('status: $status, ')
           ..write('accessId: $accessId, ')
           ..write('phaseRequestId: $phaseRequestId, ')
-          ..write('validUntil: $validUntil')
+          ..write('validUntil: $validUntil, ')
+          ..write('schoolId: $schoolId')
           ..write(')'))
         .toString();
   }
@@ -572,6 +610,7 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
     accessId,
     phaseRequestId,
     validUntil,
+    schoolId,
   );
   @override
   bool operator ==(Object other) =>
@@ -589,7 +628,8 @@ class SesiTableData extends DataClass implements Insertable<SesiTableData> {
           other.status == this.status &&
           other.accessId == this.accessId &&
           other.phaseRequestId == this.phaseRequestId &&
-          other.validUntil == this.validUntil);
+          other.validUntil == this.validUntil &&
+          other.schoolId == this.schoolId);
 }
 
 class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
@@ -606,6 +646,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
   final Value<String?> accessId;
   final Value<String?> phaseRequestId;
   final Value<DateTime?> validUntil;
+  final Value<String?> schoolId;
   final Value<int> rowid;
   const SesiTableCompanion({
     this.id = const Value.absent(),
@@ -621,6 +662,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     this.accessId = const Value.absent(),
     this.phaseRequestId = const Value.absent(),
     this.validUntil = const Value.absent(),
+    this.schoolId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SesiTableCompanion.insert({
@@ -637,6 +679,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     this.accessId = const Value.absent(),
     this.phaseRequestId = const Value.absent(),
     this.validUntil = const Value.absent(),
+    this.schoolId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        kelasId = Value(kelasId),
@@ -659,6 +702,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     Expression<String>? accessId,
     Expression<String>? phaseRequestId,
     Expression<DateTime>? validUntil,
+    Expression<String>? schoolId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -675,6 +719,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
       if (accessId != null) 'access_id': accessId,
       if (phaseRequestId != null) 'phase_request_id': phaseRequestId,
       if (validUntil != null) 'valid_until': validUntil,
+      if (schoolId != null) 'school_id': schoolId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -693,6 +738,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     Value<String?>? accessId,
     Value<String?>? phaseRequestId,
     Value<DateTime?>? validUntil,
+    Value<String?>? schoolId,
     Value<int>? rowid,
   }) {
     return SesiTableCompanion(
@@ -709,6 +755,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
       accessId: accessId ?? this.accessId,
       phaseRequestId: phaseRequestId ?? this.phaseRequestId,
       validUntil: validUntil ?? this.validUntil,
+      schoolId: schoolId ?? this.schoolId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -755,6 +802,9 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
     if (validUntil.present) {
       map['valid_until'] = Variable<DateTime>(validUntil.value);
     }
+    if (schoolId.present) {
+      map['school_id'] = Variable<String>(schoolId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -777,6 +827,7 @@ class SesiTableCompanion extends UpdateCompanion<SesiTableData> {
           ..write('accessId: $accessId, ')
           ..write('phaseRequestId: $phaseRequestId, ')
           ..write('validUntil: $validUntil, ')
+          ..write('schoolId: $schoolId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1508,6 +1559,17 @@ class $SiswaOfflineTableTable extends SiswaOfflineTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _schoolIdMeta = const VerificationMeta(
+    'schoolId',
+  );
+  @override
+  late final GeneratedColumn<String> schoolId = GeneratedColumn<String>(
+    'school_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1516,6 +1578,7 @@ class $SiswaOfflineTableTable extends SiswaOfflineTable
     username,
     pin,
     kelasId,
+    schoolId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1577,6 +1640,12 @@ class $SiswaOfflineTableTable extends SiswaOfflineTable
     } else if (isInserting) {
       context.missing(_kelasIdMeta);
     }
+    if (data.containsKey('school_id')) {
+      context.handle(
+        _schoolIdMeta,
+        schoolId.isAcceptableOrUnknown(data['school_id']!, _schoolIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1610,6 +1679,10 @@ class $SiswaOfflineTableTable extends SiswaOfflineTable
         DriftSqlType.string,
         data['${effectivePrefix}kelas_id'],
       )!,
+      schoolId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}school_id'],
+      ),
     );
   }
 
@@ -1627,6 +1700,7 @@ class SiswaOfflineTableData extends DataClass
   final String username;
   final String pin;
   final String kelasId;
+  final String? schoolId;
   const SiswaOfflineTableData({
     required this.id,
     required this.sesiId,
@@ -1634,6 +1708,7 @@ class SiswaOfflineTableData extends DataClass
     required this.username,
     required this.pin,
     required this.kelasId,
+    this.schoolId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1644,6 +1719,9 @@ class SiswaOfflineTableData extends DataClass
     map['username'] = Variable<String>(username);
     map['pin'] = Variable<String>(pin);
     map['kelas_id'] = Variable<String>(kelasId);
+    if (!nullToAbsent || schoolId != null) {
+      map['school_id'] = Variable<String>(schoolId);
+    }
     return map;
   }
 
@@ -1655,6 +1733,9 @@ class SiswaOfflineTableData extends DataClass
       username: Value(username),
       pin: Value(pin),
       kelasId: Value(kelasId),
+      schoolId: schoolId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(schoolId),
     );
   }
 
@@ -1670,6 +1751,7 @@ class SiswaOfflineTableData extends DataClass
       username: serializer.fromJson<String>(json['username']),
       pin: serializer.fromJson<String>(json['pin']),
       kelasId: serializer.fromJson<String>(json['kelasId']),
+      schoolId: serializer.fromJson<String?>(json['schoolId']),
     );
   }
   @override
@@ -1682,6 +1764,7 @@ class SiswaOfflineTableData extends DataClass
       'username': serializer.toJson<String>(username),
       'pin': serializer.toJson<String>(pin),
       'kelasId': serializer.toJson<String>(kelasId),
+      'schoolId': serializer.toJson<String?>(schoolId),
     };
   }
 
@@ -1692,6 +1775,7 @@ class SiswaOfflineTableData extends DataClass
     String? username,
     String? pin,
     String? kelasId,
+    Value<String?> schoolId = const Value.absent(),
   }) => SiswaOfflineTableData(
     id: id ?? this.id,
     sesiId: sesiId ?? this.sesiId,
@@ -1699,6 +1783,7 @@ class SiswaOfflineTableData extends DataClass
     username: username ?? this.username,
     pin: pin ?? this.pin,
     kelasId: kelasId ?? this.kelasId,
+    schoolId: schoolId.present ? schoolId.value : this.schoolId,
   );
   SiswaOfflineTableData copyWithCompanion(SiswaOfflineTableCompanion data) {
     return SiswaOfflineTableData(
@@ -1710,6 +1795,7 @@ class SiswaOfflineTableData extends DataClass
       username: data.username.present ? data.username.value : this.username,
       pin: data.pin.present ? data.pin.value : this.pin,
       kelasId: data.kelasId.present ? data.kelasId.value : this.kelasId,
+      schoolId: data.schoolId.present ? data.schoolId.value : this.schoolId,
     );
   }
 
@@ -1721,14 +1807,15 @@ class SiswaOfflineTableData extends DataClass
           ..write('namaLengkap: $namaLengkap, ')
           ..write('username: $username, ')
           ..write('pin: $pin, ')
-          ..write('kelasId: $kelasId')
+          ..write('kelasId: $kelasId, ')
+          ..write('schoolId: $schoolId')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, sesiId, namaLengkap, username, pin, kelasId);
+      Object.hash(id, sesiId, namaLengkap, username, pin, kelasId, schoolId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -1738,7 +1825,8 @@ class SiswaOfflineTableData extends DataClass
           other.namaLengkap == this.namaLengkap &&
           other.username == this.username &&
           other.pin == this.pin &&
-          other.kelasId == this.kelasId);
+          other.kelasId == this.kelasId &&
+          other.schoolId == this.schoolId);
 }
 
 class SiswaOfflineTableCompanion
@@ -1749,6 +1837,7 @@ class SiswaOfflineTableCompanion
   final Value<String> username;
   final Value<String> pin;
   final Value<String> kelasId;
+  final Value<String?> schoolId;
   final Value<int> rowid;
   const SiswaOfflineTableCompanion({
     this.id = const Value.absent(),
@@ -1757,6 +1846,7 @@ class SiswaOfflineTableCompanion
     this.username = const Value.absent(),
     this.pin = const Value.absent(),
     this.kelasId = const Value.absent(),
+    this.schoolId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SiswaOfflineTableCompanion.insert({
@@ -1766,6 +1856,7 @@ class SiswaOfflineTableCompanion
     required String username,
     required String pin,
     required String kelasId,
+    this.schoolId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sesiId = Value(sesiId),
@@ -1780,6 +1871,7 @@ class SiswaOfflineTableCompanion
     Expression<String>? username,
     Expression<String>? pin,
     Expression<String>? kelasId,
+    Expression<String>? schoolId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1789,6 +1881,7 @@ class SiswaOfflineTableCompanion
       if (username != null) 'username': username,
       if (pin != null) 'pin': pin,
       if (kelasId != null) 'kelas_id': kelasId,
+      if (schoolId != null) 'school_id': schoolId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1800,6 +1893,7 @@ class SiswaOfflineTableCompanion
     Value<String>? username,
     Value<String>? pin,
     Value<String>? kelasId,
+    Value<String?>? schoolId,
     Value<int>? rowid,
   }) {
     return SiswaOfflineTableCompanion(
@@ -1809,6 +1903,7 @@ class SiswaOfflineTableCompanion
       username: username ?? this.username,
       pin: pin ?? this.pin,
       kelasId: kelasId ?? this.kelasId,
+      schoolId: schoolId ?? this.schoolId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1834,6 +1929,9 @@ class SiswaOfflineTableCompanion
     if (kelasId.present) {
       map['kelas_id'] = Variable<String>(kelasId.value);
     }
+    if (schoolId.present) {
+      map['school_id'] = Variable<String>(schoolId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1849,6 +1947,7 @@ class SiswaOfflineTableCompanion
           ..write('username: $username, ')
           ..write('pin: $pin, ')
           ..write('kelasId: $kelasId, ')
+          ..write('schoolId: $schoolId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2741,6 +2840,1796 @@ class PaketOfflineTableCompanion
   }
 }
 
+class $OfflineAssessmentSessionTableTable extends OfflineAssessmentSessionTable
+    with
+        TableInfo<
+          $OfflineAssessmentSessionTableTable,
+          OfflineAssessmentSessionTableData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OfflineAssessmentSessionTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sesiIdMeta = const VerificationMeta('sesiId');
+  @override
+  late final GeneratedColumn<String> sesiId = GeneratedColumn<String>(
+    'sesi_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _studentIdMeta = const VerificationMeta(
+    'studentId',
+  );
+  @override
+  late final GeneratedColumn<String> studentId = GeneratedColumn<String>(
+    'student_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _schoolIdMeta = const VerificationMeta(
+    'schoolId',
+  );
+  @override
+  late final GeneratedColumn<String> schoolId = GeneratedColumn<String>(
+    'school_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  @override
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _levelIdMeta = const VerificationMeta(
+    'levelId',
+  );
+  @override
+  late final GeneratedColumn<String> levelId = GeneratedColumn<String>(
+    'level_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _currentLevelIdMeta = const VerificationMeta(
+    'currentLevelId',
+  );
+  @override
+  late final GeneratedColumn<String> currentLevelId = GeneratedColumn<String>(
+    'current_level_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _accessIdMeta = const VerificationMeta(
+    'accessId',
+  );
+  @override
+  late final GeneratedColumn<String> accessId = GeneratedColumn<String>(
+    'access_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _phaseMeta = const VerificationMeta('phase');
+  @override
+  late final GeneratedColumn<String> phase = GeneratedColumn<String>(
+    'phase',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('Tahap 1'),
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('completed'),
+  );
+  static const VerificationMeta _scoreMeta = const VerificationMeta('score');
+  @override
+  late final GeneratedColumn<double> score = GeneratedColumn<double>(
+    'score',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0.0),
+  );
+  static const VerificationMeta _timeSpentSecMeta = const VerificationMeta(
+    'timeSpentSec',
+  );
+  @override
+  late final GeneratedColumn<int> timeSpentSec = GeneratedColumn<int>(
+    'time_spent_sec',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _attemptNumberMeta = const VerificationMeta(
+    'attemptNumber',
+  );
+  @override
+  late final GeneratedColumn<int> attemptNumber = GeneratedColumn<int>(
+    'attempt_number',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _isVoidMeta = const VerificationMeta('isVoid');
+  @override
+  late final GeneratedColumn<bool> isVoid = GeneratedColumn<bool>(
+    'is_void',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_void" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _cheatStrikesMeta = const VerificationMeta(
+    'cheatStrikes',
+  );
+  @override
+  late final GeneratedColumn<int> cheatStrikes = GeneratedColumn<int>(
+    'cheat_strikes',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _completedAtMeta = const VerificationMeta(
+    'completedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> completedAt = GeneratedColumn<DateTime>(
+    'completed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _syncedAtMeta = const VerificationMeta(
+    'syncedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> syncedAt = GeneratedColumn<DateTime>(
+    'synced_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sesiId,
+    studentId,
+    schoolId,
+    categoryId,
+    levelId,
+    currentLevelId,
+    accessId,
+    phase,
+    status,
+    score,
+    timeSpentSec,
+    attemptNumber,
+    isVoid,
+    cheatStrikes,
+    startedAt,
+    completedAt,
+    syncStatus,
+    isSynced,
+    syncedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'offline_assessment_sessions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OfflineAssessmentSessionTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('sesi_id')) {
+      context.handle(
+        _sesiIdMeta,
+        sesiId.isAcceptableOrUnknown(data['sesi_id']!, _sesiIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sesiIdMeta);
+    }
+    if (data.containsKey('student_id')) {
+      context.handle(
+        _studentIdMeta,
+        studentId.isAcceptableOrUnknown(data['student_id']!, _studentIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_studentIdMeta);
+    }
+    if (data.containsKey('school_id')) {
+      context.handle(
+        _schoolIdMeta,
+        schoolId.isAcceptableOrUnknown(data['school_id']!, _schoolIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_schoolIdMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('level_id')) {
+      context.handle(
+        _levelIdMeta,
+        levelId.isAcceptableOrUnknown(data['level_id']!, _levelIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_levelIdMeta);
+    }
+    if (data.containsKey('current_level_id')) {
+      context.handle(
+        _currentLevelIdMeta,
+        currentLevelId.isAcceptableOrUnknown(
+          data['current_level_id']!,
+          _currentLevelIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('access_id')) {
+      context.handle(
+        _accessIdMeta,
+        accessId.isAcceptableOrUnknown(data['access_id']!, _accessIdMeta),
+      );
+    }
+    if (data.containsKey('phase')) {
+      context.handle(
+        _phaseMeta,
+        phase.isAcceptableOrUnknown(data['phase']!, _phaseMeta),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('score')) {
+      context.handle(
+        _scoreMeta,
+        score.isAcceptableOrUnknown(data['score']!, _scoreMeta),
+      );
+    }
+    if (data.containsKey('time_spent_sec')) {
+      context.handle(
+        _timeSpentSecMeta,
+        timeSpentSec.isAcceptableOrUnknown(
+          data['time_spent_sec']!,
+          _timeSpentSecMeta,
+        ),
+      );
+    }
+    if (data.containsKey('attempt_number')) {
+      context.handle(
+        _attemptNumberMeta,
+        attemptNumber.isAcceptableOrUnknown(
+          data['attempt_number']!,
+          _attemptNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('is_void')) {
+      context.handle(
+        _isVoidMeta,
+        isVoid.isAcceptableOrUnknown(data['is_void']!, _isVoidMeta),
+      );
+    }
+    if (data.containsKey('cheat_strikes')) {
+      context.handle(
+        _cheatStrikesMeta,
+        cheatStrikes.isAcceptableOrUnknown(
+          data['cheat_strikes']!,
+          _cheatStrikesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('completed_at')) {
+      context.handle(
+        _completedAtMeta,
+        completedAt.isAcceptableOrUnknown(
+          data['completed_at']!,
+          _completedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_completedAtMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    if (data.containsKey('synced_at')) {
+      context.handle(
+        _syncedAtMeta,
+        syncedAt.isAcceptableOrUnknown(data['synced_at']!, _syncedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OfflineAssessmentSessionTableData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OfflineAssessmentSessionTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sesiId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sesi_id'],
+      )!,
+      studentId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}student_id'],
+      )!,
+      schoolId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}school_id'],
+      )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      )!,
+      levelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}level_id'],
+      )!,
+      currentLevelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}current_level_id'],
+      ),
+      accessId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}access_id'],
+      ),
+      phase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}phase'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      score: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}score'],
+      )!,
+      timeSpentSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_spent_sec'],
+      )!,
+      attemptNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}attempt_number'],
+      )!,
+      isVoid: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_void'],
+      )!,
+      cheatStrikes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cheat_strikes'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      completedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}completed_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+      syncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}synced_at'],
+      ),
+    );
+  }
+
+  @override
+  $OfflineAssessmentSessionTableTable createAlias(String alias) {
+    return $OfflineAssessmentSessionTableTable(attachedDatabase, alias);
+  }
+}
+
+class OfflineAssessmentSessionTableData extends DataClass
+    implements Insertable<OfflineAssessmentSessionTableData> {
+  final String id;
+  final String sesiId;
+  final String studentId;
+  final String schoolId;
+  final String categoryId;
+  final String levelId;
+  final String? currentLevelId;
+  final String? accessId;
+  final String phase;
+  final String status;
+  final double score;
+  final int timeSpentSec;
+  final int attemptNumber;
+  final bool isVoid;
+  final int cheatStrikes;
+  final DateTime startedAt;
+  final DateTime completedAt;
+  final String syncStatus;
+  final bool isSynced;
+  final DateTime? syncedAt;
+  const OfflineAssessmentSessionTableData({
+    required this.id,
+    required this.sesiId,
+    required this.studentId,
+    required this.schoolId,
+    required this.categoryId,
+    required this.levelId,
+    this.currentLevelId,
+    this.accessId,
+    required this.phase,
+    required this.status,
+    required this.score,
+    required this.timeSpentSec,
+    required this.attemptNumber,
+    required this.isVoid,
+    required this.cheatStrikes,
+    required this.startedAt,
+    required this.completedAt,
+    required this.syncStatus,
+    required this.isSynced,
+    this.syncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['sesi_id'] = Variable<String>(sesiId);
+    map['student_id'] = Variable<String>(studentId);
+    map['school_id'] = Variable<String>(schoolId);
+    map['category_id'] = Variable<String>(categoryId);
+    map['level_id'] = Variable<String>(levelId);
+    if (!nullToAbsent || currentLevelId != null) {
+      map['current_level_id'] = Variable<String>(currentLevelId);
+    }
+    if (!nullToAbsent || accessId != null) {
+      map['access_id'] = Variable<String>(accessId);
+    }
+    map['phase'] = Variable<String>(phase);
+    map['status'] = Variable<String>(status);
+    map['score'] = Variable<double>(score);
+    map['time_spent_sec'] = Variable<int>(timeSpentSec);
+    map['attempt_number'] = Variable<int>(attemptNumber);
+    map['is_void'] = Variable<bool>(isVoid);
+    map['cheat_strikes'] = Variable<int>(cheatStrikes);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    map['completed_at'] = Variable<DateTime>(completedAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['is_synced'] = Variable<bool>(isSynced);
+    if (!nullToAbsent || syncedAt != null) {
+      map['synced_at'] = Variable<DateTime>(syncedAt);
+    }
+    return map;
+  }
+
+  OfflineAssessmentSessionTableCompanion toCompanion(bool nullToAbsent) {
+    return OfflineAssessmentSessionTableCompanion(
+      id: Value(id),
+      sesiId: Value(sesiId),
+      studentId: Value(studentId),
+      schoolId: Value(schoolId),
+      categoryId: Value(categoryId),
+      levelId: Value(levelId),
+      currentLevelId: currentLevelId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(currentLevelId),
+      accessId: accessId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accessId),
+      phase: Value(phase),
+      status: Value(status),
+      score: Value(score),
+      timeSpentSec: Value(timeSpentSec),
+      attemptNumber: Value(attemptNumber),
+      isVoid: Value(isVoid),
+      cheatStrikes: Value(cheatStrikes),
+      startedAt: Value(startedAt),
+      completedAt: Value(completedAt),
+      syncStatus: Value(syncStatus),
+      isSynced: Value(isSynced),
+      syncedAt: syncedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syncedAt),
+    );
+  }
+
+  factory OfflineAssessmentSessionTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OfflineAssessmentSessionTableData(
+      id: serializer.fromJson<String>(json['id']),
+      sesiId: serializer.fromJson<String>(json['sesiId']),
+      studentId: serializer.fromJson<String>(json['studentId']),
+      schoolId: serializer.fromJson<String>(json['schoolId']),
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      levelId: serializer.fromJson<String>(json['levelId']),
+      currentLevelId: serializer.fromJson<String?>(json['currentLevelId']),
+      accessId: serializer.fromJson<String?>(json['accessId']),
+      phase: serializer.fromJson<String>(json['phase']),
+      status: serializer.fromJson<String>(json['status']),
+      score: serializer.fromJson<double>(json['score']),
+      timeSpentSec: serializer.fromJson<int>(json['timeSpentSec']),
+      attemptNumber: serializer.fromJson<int>(json['attemptNumber']),
+      isVoid: serializer.fromJson<bool>(json['isVoid']),
+      cheatStrikes: serializer.fromJson<int>(json['cheatStrikes']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      completedAt: serializer.fromJson<DateTime>(json['completedAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+      syncedAt: serializer.fromJson<DateTime?>(json['syncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sesiId': serializer.toJson<String>(sesiId),
+      'studentId': serializer.toJson<String>(studentId),
+      'schoolId': serializer.toJson<String>(schoolId),
+      'categoryId': serializer.toJson<String>(categoryId),
+      'levelId': serializer.toJson<String>(levelId),
+      'currentLevelId': serializer.toJson<String?>(currentLevelId),
+      'accessId': serializer.toJson<String?>(accessId),
+      'phase': serializer.toJson<String>(phase),
+      'status': serializer.toJson<String>(status),
+      'score': serializer.toJson<double>(score),
+      'timeSpentSec': serializer.toJson<int>(timeSpentSec),
+      'attemptNumber': serializer.toJson<int>(attemptNumber),
+      'isVoid': serializer.toJson<bool>(isVoid),
+      'cheatStrikes': serializer.toJson<int>(cheatStrikes),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'completedAt': serializer.toJson<DateTime>(completedAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'isSynced': serializer.toJson<bool>(isSynced),
+      'syncedAt': serializer.toJson<DateTime?>(syncedAt),
+    };
+  }
+
+  OfflineAssessmentSessionTableData copyWith({
+    String? id,
+    String? sesiId,
+    String? studentId,
+    String? schoolId,
+    String? categoryId,
+    String? levelId,
+    Value<String?> currentLevelId = const Value.absent(),
+    Value<String?> accessId = const Value.absent(),
+    String? phase,
+    String? status,
+    double? score,
+    int? timeSpentSec,
+    int? attemptNumber,
+    bool? isVoid,
+    int? cheatStrikes,
+    DateTime? startedAt,
+    DateTime? completedAt,
+    String? syncStatus,
+    bool? isSynced,
+    Value<DateTime?> syncedAt = const Value.absent(),
+  }) => OfflineAssessmentSessionTableData(
+    id: id ?? this.id,
+    sesiId: sesiId ?? this.sesiId,
+    studentId: studentId ?? this.studentId,
+    schoolId: schoolId ?? this.schoolId,
+    categoryId: categoryId ?? this.categoryId,
+    levelId: levelId ?? this.levelId,
+    currentLevelId: currentLevelId.present
+        ? currentLevelId.value
+        : this.currentLevelId,
+    accessId: accessId.present ? accessId.value : this.accessId,
+    phase: phase ?? this.phase,
+    status: status ?? this.status,
+    score: score ?? this.score,
+    timeSpentSec: timeSpentSec ?? this.timeSpentSec,
+    attemptNumber: attemptNumber ?? this.attemptNumber,
+    isVoid: isVoid ?? this.isVoid,
+    cheatStrikes: cheatStrikes ?? this.cheatStrikes,
+    startedAt: startedAt ?? this.startedAt,
+    completedAt: completedAt ?? this.completedAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    isSynced: isSynced ?? this.isSynced,
+    syncedAt: syncedAt.present ? syncedAt.value : this.syncedAt,
+  );
+  OfflineAssessmentSessionTableData copyWithCompanion(
+    OfflineAssessmentSessionTableCompanion data,
+  ) {
+    return OfflineAssessmentSessionTableData(
+      id: data.id.present ? data.id.value : this.id,
+      sesiId: data.sesiId.present ? data.sesiId.value : this.sesiId,
+      studentId: data.studentId.present ? data.studentId.value : this.studentId,
+      schoolId: data.schoolId.present ? data.schoolId.value : this.schoolId,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      levelId: data.levelId.present ? data.levelId.value : this.levelId,
+      currentLevelId: data.currentLevelId.present
+          ? data.currentLevelId.value
+          : this.currentLevelId,
+      accessId: data.accessId.present ? data.accessId.value : this.accessId,
+      phase: data.phase.present ? data.phase.value : this.phase,
+      status: data.status.present ? data.status.value : this.status,
+      score: data.score.present ? data.score.value : this.score,
+      timeSpentSec: data.timeSpentSec.present
+          ? data.timeSpentSec.value
+          : this.timeSpentSec,
+      attemptNumber: data.attemptNumber.present
+          ? data.attemptNumber.value
+          : this.attemptNumber,
+      isVoid: data.isVoid.present ? data.isVoid.value : this.isVoid,
+      cheatStrikes: data.cheatStrikes.present
+          ? data.cheatStrikes.value
+          : this.cheatStrikes,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      completedAt: data.completedAt.present
+          ? data.completedAt.value
+          : this.completedAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+      syncedAt: data.syncedAt.present ? data.syncedAt.value : this.syncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineAssessmentSessionTableData(')
+          ..write('id: $id, ')
+          ..write('sesiId: $sesiId, ')
+          ..write('studentId: $studentId, ')
+          ..write('schoolId: $schoolId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('levelId: $levelId, ')
+          ..write('currentLevelId: $currentLevelId, ')
+          ..write('accessId: $accessId, ')
+          ..write('phase: $phase, ')
+          ..write('status: $status, ')
+          ..write('score: $score, ')
+          ..write('timeSpentSec: $timeSpentSec, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('isVoid: $isVoid, ')
+          ..write('cheatStrikes: $cheatStrikes, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('syncedAt: $syncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sesiId,
+    studentId,
+    schoolId,
+    categoryId,
+    levelId,
+    currentLevelId,
+    accessId,
+    phase,
+    status,
+    score,
+    timeSpentSec,
+    attemptNumber,
+    isVoid,
+    cheatStrikes,
+    startedAt,
+    completedAt,
+    syncStatus,
+    isSynced,
+    syncedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OfflineAssessmentSessionTableData &&
+          other.id == this.id &&
+          other.sesiId == this.sesiId &&
+          other.studentId == this.studentId &&
+          other.schoolId == this.schoolId &&
+          other.categoryId == this.categoryId &&
+          other.levelId == this.levelId &&
+          other.currentLevelId == this.currentLevelId &&
+          other.accessId == this.accessId &&
+          other.phase == this.phase &&
+          other.status == this.status &&
+          other.score == this.score &&
+          other.timeSpentSec == this.timeSpentSec &&
+          other.attemptNumber == this.attemptNumber &&
+          other.isVoid == this.isVoid &&
+          other.cheatStrikes == this.cheatStrikes &&
+          other.startedAt == this.startedAt &&
+          other.completedAt == this.completedAt &&
+          other.syncStatus == this.syncStatus &&
+          other.isSynced == this.isSynced &&
+          other.syncedAt == this.syncedAt);
+}
+
+class OfflineAssessmentSessionTableCompanion
+    extends UpdateCompanion<OfflineAssessmentSessionTableData> {
+  final Value<String> id;
+  final Value<String> sesiId;
+  final Value<String> studentId;
+  final Value<String> schoolId;
+  final Value<String> categoryId;
+  final Value<String> levelId;
+  final Value<String?> currentLevelId;
+  final Value<String?> accessId;
+  final Value<String> phase;
+  final Value<String> status;
+  final Value<double> score;
+  final Value<int> timeSpentSec;
+  final Value<int> attemptNumber;
+  final Value<bool> isVoid;
+  final Value<int> cheatStrikes;
+  final Value<DateTime> startedAt;
+  final Value<DateTime> completedAt;
+  final Value<String> syncStatus;
+  final Value<bool> isSynced;
+  final Value<DateTime?> syncedAt;
+  final Value<int> rowid;
+  const OfflineAssessmentSessionTableCompanion({
+    this.id = const Value.absent(),
+    this.sesiId = const Value.absent(),
+    this.studentId = const Value.absent(),
+    this.schoolId = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.levelId = const Value.absent(),
+    this.currentLevelId = const Value.absent(),
+    this.accessId = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.status = const Value.absent(),
+    this.score = const Value.absent(),
+    this.timeSpentSec = const Value.absent(),
+    this.attemptNumber = const Value.absent(),
+    this.isVoid = const Value.absent(),
+    this.cheatStrikes = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.completedAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OfflineAssessmentSessionTableCompanion.insert({
+    required String id,
+    required String sesiId,
+    required String studentId,
+    required String schoolId,
+    required String categoryId,
+    required String levelId,
+    this.currentLevelId = const Value.absent(),
+    this.accessId = const Value.absent(),
+    this.phase = const Value.absent(),
+    this.status = const Value.absent(),
+    this.score = const Value.absent(),
+    this.timeSpentSec = const Value.absent(),
+    this.attemptNumber = const Value.absent(),
+    this.isVoid = const Value.absent(),
+    this.cheatStrikes = const Value.absent(),
+    required DateTime startedAt,
+    required DateTime completedAt,
+    this.syncStatus = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.syncedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sesiId = Value(sesiId),
+       studentId = Value(studentId),
+       schoolId = Value(schoolId),
+       categoryId = Value(categoryId),
+       levelId = Value(levelId),
+       startedAt = Value(startedAt),
+       completedAt = Value(completedAt);
+  static Insertable<OfflineAssessmentSessionTableData> custom({
+    Expression<String>? id,
+    Expression<String>? sesiId,
+    Expression<String>? studentId,
+    Expression<String>? schoolId,
+    Expression<String>? categoryId,
+    Expression<String>? levelId,
+    Expression<String>? currentLevelId,
+    Expression<String>? accessId,
+    Expression<String>? phase,
+    Expression<String>? status,
+    Expression<double>? score,
+    Expression<int>? timeSpentSec,
+    Expression<int>? attemptNumber,
+    Expression<bool>? isVoid,
+    Expression<int>? cheatStrikes,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? completedAt,
+    Expression<String>? syncStatus,
+    Expression<bool>? isSynced,
+    Expression<DateTime>? syncedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sesiId != null) 'sesi_id': sesiId,
+      if (studentId != null) 'student_id': studentId,
+      if (schoolId != null) 'school_id': schoolId,
+      if (categoryId != null) 'category_id': categoryId,
+      if (levelId != null) 'level_id': levelId,
+      if (currentLevelId != null) 'current_level_id': currentLevelId,
+      if (accessId != null) 'access_id': accessId,
+      if (phase != null) 'phase': phase,
+      if (status != null) 'status': status,
+      if (score != null) 'score': score,
+      if (timeSpentSec != null) 'time_spent_sec': timeSpentSec,
+      if (attemptNumber != null) 'attempt_number': attemptNumber,
+      if (isVoid != null) 'is_void': isVoid,
+      if (cheatStrikes != null) 'cheat_strikes': cheatStrikes,
+      if (startedAt != null) 'started_at': startedAt,
+      if (completedAt != null) 'completed_at': completedAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (syncedAt != null) 'synced_at': syncedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OfflineAssessmentSessionTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sesiId,
+    Value<String>? studentId,
+    Value<String>? schoolId,
+    Value<String>? categoryId,
+    Value<String>? levelId,
+    Value<String?>? currentLevelId,
+    Value<String?>? accessId,
+    Value<String>? phase,
+    Value<String>? status,
+    Value<double>? score,
+    Value<int>? timeSpentSec,
+    Value<int>? attemptNumber,
+    Value<bool>? isVoid,
+    Value<int>? cheatStrikes,
+    Value<DateTime>? startedAt,
+    Value<DateTime>? completedAt,
+    Value<String>? syncStatus,
+    Value<bool>? isSynced,
+    Value<DateTime?>? syncedAt,
+    Value<int>? rowid,
+  }) {
+    return OfflineAssessmentSessionTableCompanion(
+      id: id ?? this.id,
+      sesiId: sesiId ?? this.sesiId,
+      studentId: studentId ?? this.studentId,
+      schoolId: schoolId ?? this.schoolId,
+      categoryId: categoryId ?? this.categoryId,
+      levelId: levelId ?? this.levelId,
+      currentLevelId: currentLevelId ?? this.currentLevelId,
+      accessId: accessId ?? this.accessId,
+      phase: phase ?? this.phase,
+      status: status ?? this.status,
+      score: score ?? this.score,
+      timeSpentSec: timeSpentSec ?? this.timeSpentSec,
+      attemptNumber: attemptNumber ?? this.attemptNumber,
+      isVoid: isVoid ?? this.isVoid,
+      cheatStrikes: cheatStrikes ?? this.cheatStrikes,
+      startedAt: startedAt ?? this.startedAt,
+      completedAt: completedAt ?? this.completedAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      isSynced: isSynced ?? this.isSynced,
+      syncedAt: syncedAt ?? this.syncedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sesiId.present) {
+      map['sesi_id'] = Variable<String>(sesiId.value);
+    }
+    if (studentId.present) {
+      map['student_id'] = Variable<String>(studentId.value);
+    }
+    if (schoolId.present) {
+      map['school_id'] = Variable<String>(schoolId.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (levelId.present) {
+      map['level_id'] = Variable<String>(levelId.value);
+    }
+    if (currentLevelId.present) {
+      map['current_level_id'] = Variable<String>(currentLevelId.value);
+    }
+    if (accessId.present) {
+      map['access_id'] = Variable<String>(accessId.value);
+    }
+    if (phase.present) {
+      map['phase'] = Variable<String>(phase.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (score.present) {
+      map['score'] = Variable<double>(score.value);
+    }
+    if (timeSpentSec.present) {
+      map['time_spent_sec'] = Variable<int>(timeSpentSec.value);
+    }
+    if (attemptNumber.present) {
+      map['attempt_number'] = Variable<int>(attemptNumber.value);
+    }
+    if (isVoid.present) {
+      map['is_void'] = Variable<bool>(isVoid.value);
+    }
+    if (cheatStrikes.present) {
+      map['cheat_strikes'] = Variable<int>(cheatStrikes.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (completedAt.present) {
+      map['completed_at'] = Variable<DateTime>(completedAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (syncedAt.present) {
+      map['synced_at'] = Variable<DateTime>(syncedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineAssessmentSessionTableCompanion(')
+          ..write('id: $id, ')
+          ..write('sesiId: $sesiId, ')
+          ..write('studentId: $studentId, ')
+          ..write('schoolId: $schoolId, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('levelId: $levelId, ')
+          ..write('currentLevelId: $currentLevelId, ')
+          ..write('accessId: $accessId, ')
+          ..write('phase: $phase, ')
+          ..write('status: $status, ')
+          ..write('score: $score, ')
+          ..write('timeSpentSec: $timeSpentSec, ')
+          ..write('attemptNumber: $attemptNumber, ')
+          ..write('isVoid: $isVoid, ')
+          ..write('cheatStrikes: $cheatStrikes, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('completedAt: $completedAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('syncedAt: $syncedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $OfflineStudentAnswerTableTable extends OfflineStudentAnswerTable
+    with
+        TableInfo<
+          $OfflineStudentAnswerTableTable,
+          OfflineStudentAnswerTableData
+        > {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $OfflineStudentAnswerTableTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  @override
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _questionIdMeta = const VerificationMeta(
+    'questionId',
+  );
+  @override
+  late final GeneratedColumn<String> questionId = GeneratedColumn<String>(
+    'question_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _answerDataMeta = const VerificationMeta(
+    'answerData',
+  );
+  @override
+  late final GeneratedColumn<String> answerData = GeneratedColumn<String>(
+    'answer_data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _isCorrectMeta = const VerificationMeta(
+    'isCorrect',
+  );
+  @override
+  late final GeneratedColumn<bool> isCorrect = GeneratedColumn<bool>(
+    'is_correct',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_correct" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _scoreMeta = const VerificationMeta('score');
+  @override
+  late final GeneratedColumn<double> score = GeneratedColumn<double>(
+    'score',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeSpentSecMeta = const VerificationMeta(
+    'timeSpentSec',
+  );
+  @override
+  late final GeneratedColumn<int> timeSpentSec = GeneratedColumn<int>(
+    'time_spent_sec',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('answered'),
+  );
+  static const VerificationMeta _answeredAtMeta = const VerificationMeta(
+    'answeredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> answeredAt = GeneratedColumn<DateTime>(
+    'answered_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _syncStatusMeta = const VerificationMeta(
+    'syncStatus',
+  );
+  @override
+  late final GeneratedColumn<String> syncStatus = GeneratedColumn<String>(
+    'sync_status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _isSyncedMeta = const VerificationMeta(
+    'isSynced',
+  );
+  @override
+  late final GeneratedColumn<bool> isSynced = GeneratedColumn<bool>(
+    'is_synced',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_synced" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    sessionId,
+    questionId,
+    answerData,
+    isCorrect,
+    score,
+    timeSpentSec,
+    status,
+    answeredAt,
+    syncStatus,
+    isSynced,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'offline_student_answers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<OfflineStudentAnswerTableData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('question_id')) {
+      context.handle(
+        _questionIdMeta,
+        questionId.isAcceptableOrUnknown(data['question_id']!, _questionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_questionIdMeta);
+    }
+    if (data.containsKey('answer_data')) {
+      context.handle(
+        _answerDataMeta,
+        answerData.isAcceptableOrUnknown(data['answer_data']!, _answerDataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_answerDataMeta);
+    }
+    if (data.containsKey('is_correct')) {
+      context.handle(
+        _isCorrectMeta,
+        isCorrect.isAcceptableOrUnknown(data['is_correct']!, _isCorrectMeta),
+      );
+    }
+    if (data.containsKey('score')) {
+      context.handle(
+        _scoreMeta,
+        score.isAcceptableOrUnknown(data['score']!, _scoreMeta),
+      );
+    }
+    if (data.containsKey('time_spent_sec')) {
+      context.handle(
+        _timeSpentSecMeta,
+        timeSpentSec.isAcceptableOrUnknown(
+          data['time_spent_sec']!,
+          _timeSpentSecMeta,
+        ),
+      );
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('answered_at')) {
+      context.handle(
+        _answeredAtMeta,
+        answeredAt.isAcceptableOrUnknown(data['answered_at']!, _answeredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_answeredAtMeta);
+    }
+    if (data.containsKey('sync_status')) {
+      context.handle(
+        _syncStatusMeta,
+        syncStatus.isAcceptableOrUnknown(data['sync_status']!, _syncStatusMeta),
+      );
+    }
+    if (data.containsKey('is_synced')) {
+      context.handle(
+        _isSyncedMeta,
+        isSynced.isAcceptableOrUnknown(data['is_synced']!, _isSyncedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  OfflineStudentAnswerTableData map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return OfflineStudentAnswerTableData(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      questionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_id'],
+      )!,
+      answerData: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}answer_data'],
+      )!,
+      isCorrect: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_correct'],
+      ),
+      score: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}score'],
+      ),
+      timeSpentSec: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}time_spent_sec'],
+      ),
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      answeredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}answered_at'],
+      )!,
+      syncStatus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sync_status'],
+      )!,
+      isSynced: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_synced'],
+      )!,
+    );
+  }
+
+  @override
+  $OfflineStudentAnswerTableTable createAlias(String alias) {
+    return $OfflineStudentAnswerTableTable(attachedDatabase, alias);
+  }
+}
+
+class OfflineStudentAnswerTableData extends DataClass
+    implements Insertable<OfflineStudentAnswerTableData> {
+  final String id;
+  final String sessionId;
+  final String questionId;
+  final String answerData;
+  final bool? isCorrect;
+  final double? score;
+  final int? timeSpentSec;
+  final String status;
+  final DateTime answeredAt;
+  final String syncStatus;
+  final bool isSynced;
+  const OfflineStudentAnswerTableData({
+    required this.id,
+    required this.sessionId,
+    required this.questionId,
+    required this.answerData,
+    this.isCorrect,
+    this.score,
+    this.timeSpentSec,
+    required this.status,
+    required this.answeredAt,
+    required this.syncStatus,
+    required this.isSynced,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['session_id'] = Variable<String>(sessionId);
+    map['question_id'] = Variable<String>(questionId);
+    map['answer_data'] = Variable<String>(answerData);
+    if (!nullToAbsent || isCorrect != null) {
+      map['is_correct'] = Variable<bool>(isCorrect);
+    }
+    if (!nullToAbsent || score != null) {
+      map['score'] = Variable<double>(score);
+    }
+    if (!nullToAbsent || timeSpentSec != null) {
+      map['time_spent_sec'] = Variable<int>(timeSpentSec);
+    }
+    map['status'] = Variable<String>(status);
+    map['answered_at'] = Variable<DateTime>(answeredAt);
+    map['sync_status'] = Variable<String>(syncStatus);
+    map['is_synced'] = Variable<bool>(isSynced);
+    return map;
+  }
+
+  OfflineStudentAnswerTableCompanion toCompanion(bool nullToAbsent) {
+    return OfflineStudentAnswerTableCompanion(
+      id: Value(id),
+      sessionId: Value(sessionId),
+      questionId: Value(questionId),
+      answerData: Value(answerData),
+      isCorrect: isCorrect == null && nullToAbsent
+          ? const Value.absent()
+          : Value(isCorrect),
+      score: score == null && nullToAbsent
+          ? const Value.absent()
+          : Value(score),
+      timeSpentSec: timeSpentSec == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeSpentSec),
+      status: Value(status),
+      answeredAt: Value(answeredAt),
+      syncStatus: Value(syncStatus),
+      isSynced: Value(isSynced),
+    );
+  }
+
+  factory OfflineStudentAnswerTableData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return OfflineStudentAnswerTableData(
+      id: serializer.fromJson<String>(json['id']),
+      sessionId: serializer.fromJson<String>(json['sessionId']),
+      questionId: serializer.fromJson<String>(json['questionId']),
+      answerData: serializer.fromJson<String>(json['answerData']),
+      isCorrect: serializer.fromJson<bool?>(json['isCorrect']),
+      score: serializer.fromJson<double?>(json['score']),
+      timeSpentSec: serializer.fromJson<int?>(json['timeSpentSec']),
+      status: serializer.fromJson<String>(json['status']),
+      answeredAt: serializer.fromJson<DateTime>(json['answeredAt']),
+      syncStatus: serializer.fromJson<String>(json['syncStatus']),
+      isSynced: serializer.fromJson<bool>(json['isSynced']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'sessionId': serializer.toJson<String>(sessionId),
+      'questionId': serializer.toJson<String>(questionId),
+      'answerData': serializer.toJson<String>(answerData),
+      'isCorrect': serializer.toJson<bool?>(isCorrect),
+      'score': serializer.toJson<double?>(score),
+      'timeSpentSec': serializer.toJson<int?>(timeSpentSec),
+      'status': serializer.toJson<String>(status),
+      'answeredAt': serializer.toJson<DateTime>(answeredAt),
+      'syncStatus': serializer.toJson<String>(syncStatus),
+      'isSynced': serializer.toJson<bool>(isSynced),
+    };
+  }
+
+  OfflineStudentAnswerTableData copyWith({
+    String? id,
+    String? sessionId,
+    String? questionId,
+    String? answerData,
+    Value<bool?> isCorrect = const Value.absent(),
+    Value<double?> score = const Value.absent(),
+    Value<int?> timeSpentSec = const Value.absent(),
+    String? status,
+    DateTime? answeredAt,
+    String? syncStatus,
+    bool? isSynced,
+  }) => OfflineStudentAnswerTableData(
+    id: id ?? this.id,
+    sessionId: sessionId ?? this.sessionId,
+    questionId: questionId ?? this.questionId,
+    answerData: answerData ?? this.answerData,
+    isCorrect: isCorrect.present ? isCorrect.value : this.isCorrect,
+    score: score.present ? score.value : this.score,
+    timeSpentSec: timeSpentSec.present ? timeSpentSec.value : this.timeSpentSec,
+    status: status ?? this.status,
+    answeredAt: answeredAt ?? this.answeredAt,
+    syncStatus: syncStatus ?? this.syncStatus,
+    isSynced: isSynced ?? this.isSynced,
+  );
+  OfflineStudentAnswerTableData copyWithCompanion(
+    OfflineStudentAnswerTableCompanion data,
+  ) {
+    return OfflineStudentAnswerTableData(
+      id: data.id.present ? data.id.value : this.id,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      questionId: data.questionId.present
+          ? data.questionId.value
+          : this.questionId,
+      answerData: data.answerData.present
+          ? data.answerData.value
+          : this.answerData,
+      isCorrect: data.isCorrect.present ? data.isCorrect.value : this.isCorrect,
+      score: data.score.present ? data.score.value : this.score,
+      timeSpentSec: data.timeSpentSec.present
+          ? data.timeSpentSec.value
+          : this.timeSpentSec,
+      status: data.status.present ? data.status.value : this.status,
+      answeredAt: data.answeredAt.present
+          ? data.answeredAt.value
+          : this.answeredAt,
+      syncStatus: data.syncStatus.present
+          ? data.syncStatus.value
+          : this.syncStatus,
+      isSynced: data.isSynced.present ? data.isSynced.value : this.isSynced,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineStudentAnswerTableData(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('questionId: $questionId, ')
+          ..write('answerData: $answerData, ')
+          ..write('isCorrect: $isCorrect, ')
+          ..write('score: $score, ')
+          ..write('timeSpentSec: $timeSpentSec, ')
+          ..write('status: $status, ')
+          ..write('answeredAt: $answeredAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('isSynced: $isSynced')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    sessionId,
+    questionId,
+    answerData,
+    isCorrect,
+    score,
+    timeSpentSec,
+    status,
+    answeredAt,
+    syncStatus,
+    isSynced,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is OfflineStudentAnswerTableData &&
+          other.id == this.id &&
+          other.sessionId == this.sessionId &&
+          other.questionId == this.questionId &&
+          other.answerData == this.answerData &&
+          other.isCorrect == this.isCorrect &&
+          other.score == this.score &&
+          other.timeSpentSec == this.timeSpentSec &&
+          other.status == this.status &&
+          other.answeredAt == this.answeredAt &&
+          other.syncStatus == this.syncStatus &&
+          other.isSynced == this.isSynced);
+}
+
+class OfflineStudentAnswerTableCompanion
+    extends UpdateCompanion<OfflineStudentAnswerTableData> {
+  final Value<String> id;
+  final Value<String> sessionId;
+  final Value<String> questionId;
+  final Value<String> answerData;
+  final Value<bool?> isCorrect;
+  final Value<double?> score;
+  final Value<int?> timeSpentSec;
+  final Value<String> status;
+  final Value<DateTime> answeredAt;
+  final Value<String> syncStatus;
+  final Value<bool> isSynced;
+  final Value<int> rowid;
+  const OfflineStudentAnswerTableCompanion({
+    this.id = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.questionId = const Value.absent(),
+    this.answerData = const Value.absent(),
+    this.isCorrect = const Value.absent(),
+    this.score = const Value.absent(),
+    this.timeSpentSec = const Value.absent(),
+    this.status = const Value.absent(),
+    this.answeredAt = const Value.absent(),
+    this.syncStatus = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  OfflineStudentAnswerTableCompanion.insert({
+    required String id,
+    required String sessionId,
+    required String questionId,
+    required String answerData,
+    this.isCorrect = const Value.absent(),
+    this.score = const Value.absent(),
+    this.timeSpentSec = const Value.absent(),
+    this.status = const Value.absent(),
+    required DateTime answeredAt,
+    this.syncStatus = const Value.absent(),
+    this.isSynced = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       sessionId = Value(sessionId),
+       questionId = Value(questionId),
+       answerData = Value(answerData),
+       answeredAt = Value(answeredAt);
+  static Insertable<OfflineStudentAnswerTableData> custom({
+    Expression<String>? id,
+    Expression<String>? sessionId,
+    Expression<String>? questionId,
+    Expression<String>? answerData,
+    Expression<bool>? isCorrect,
+    Expression<double>? score,
+    Expression<int>? timeSpentSec,
+    Expression<String>? status,
+    Expression<DateTime>? answeredAt,
+    Expression<String>? syncStatus,
+    Expression<bool>? isSynced,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (sessionId != null) 'session_id': sessionId,
+      if (questionId != null) 'question_id': questionId,
+      if (answerData != null) 'answer_data': answerData,
+      if (isCorrect != null) 'is_correct': isCorrect,
+      if (score != null) 'score': score,
+      if (timeSpentSec != null) 'time_spent_sec': timeSpentSec,
+      if (status != null) 'status': status,
+      if (answeredAt != null) 'answered_at': answeredAt,
+      if (syncStatus != null) 'sync_status': syncStatus,
+      if (isSynced != null) 'is_synced': isSynced,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  OfflineStudentAnswerTableCompanion copyWith({
+    Value<String>? id,
+    Value<String>? sessionId,
+    Value<String>? questionId,
+    Value<String>? answerData,
+    Value<bool?>? isCorrect,
+    Value<double?>? score,
+    Value<int?>? timeSpentSec,
+    Value<String>? status,
+    Value<DateTime>? answeredAt,
+    Value<String>? syncStatus,
+    Value<bool>? isSynced,
+    Value<int>? rowid,
+  }) {
+    return OfflineStudentAnswerTableCompanion(
+      id: id ?? this.id,
+      sessionId: sessionId ?? this.sessionId,
+      questionId: questionId ?? this.questionId,
+      answerData: answerData ?? this.answerData,
+      isCorrect: isCorrect ?? this.isCorrect,
+      score: score ?? this.score,
+      timeSpentSec: timeSpentSec ?? this.timeSpentSec,
+      status: status ?? this.status,
+      answeredAt: answeredAt ?? this.answeredAt,
+      syncStatus: syncStatus ?? this.syncStatus,
+      isSynced: isSynced ?? this.isSynced,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (questionId.present) {
+      map['question_id'] = Variable<String>(questionId.value);
+    }
+    if (answerData.present) {
+      map['answer_data'] = Variable<String>(answerData.value);
+    }
+    if (isCorrect.present) {
+      map['is_correct'] = Variable<bool>(isCorrect.value);
+    }
+    if (score.present) {
+      map['score'] = Variable<double>(score.value);
+    }
+    if (timeSpentSec.present) {
+      map['time_spent_sec'] = Variable<int>(timeSpentSec.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (answeredAt.present) {
+      map['answered_at'] = Variable<DateTime>(answeredAt.value);
+    }
+    if (syncStatus.present) {
+      map['sync_status'] = Variable<String>(syncStatus.value);
+    }
+    if (isSynced.present) {
+      map['is_synced'] = Variable<bool>(isSynced.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('OfflineStudentAnswerTableCompanion(')
+          ..write('id: $id, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('questionId: $questionId, ')
+          ..write('answerData: $answerData, ')
+          ..write('isCorrect: $isCorrect, ')
+          ..write('score: $score, ')
+          ..write('timeSpentSec: $timeSpentSec, ')
+          ..write('status: $status, ')
+          ..write('answeredAt: $answeredAt, ')
+          ..write('syncStatus: $syncStatus, ')
+          ..write('isSynced: $isSynced, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2755,6 +4644,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $PaketOfflineTableTable paketOfflineTable =
       $PaketOfflineTableTable(this);
+  late final $OfflineAssessmentSessionTableTable offlineAssessmentSessionTable =
+      $OfflineAssessmentSessionTableTable(this);
+  late final $OfflineStudentAnswerTableTable offlineStudentAnswerTable =
+      $OfflineStudentAnswerTableTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -2765,6 +4658,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     siswaOfflineTable,
     submissionTable,
     paketOfflineTable,
+    offlineAssessmentSessionTable,
+    offlineStudentAnswerTable,
   ];
 }
 
@@ -2783,6 +4678,7 @@ typedef $$SesiTableTableCreateCompanionBuilder =
       Value<String?> accessId,
       Value<String?> phaseRequestId,
       Value<DateTime?> validUntil,
+      Value<String?> schoolId,
       Value<int> rowid,
     });
 typedef $$SesiTableTableUpdateCompanionBuilder =
@@ -2800,6 +4696,7 @@ typedef $$SesiTableTableUpdateCompanionBuilder =
       Value<String?> accessId,
       Value<String?> phaseRequestId,
       Value<DateTime?> validUntil,
+      Value<String?> schoolId,
       Value<int> rowid,
     });
 
@@ -2874,6 +4771,11 @@ class $$SesiTableTableFilterComposer
 
   ColumnFilters<DateTime> get validUntil => $composableBuilder(
     column: $table.validUntil,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2951,6 +4853,11 @@ class $$SesiTableTableOrderingComposer
     column: $table.validUntil,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SesiTableTableAnnotationComposer
@@ -3008,6 +4915,9 @@ class $$SesiTableTableAnnotationComposer
     column: $table.validUntil,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get schoolId =>
+      $composableBuilder(column: $table.schoolId, builder: (column) => column);
 }
 
 class $$SesiTableTableTableManager
@@ -3054,6 +4964,7 @@ class $$SesiTableTableTableManager
                 Value<String?> accessId = const Value.absent(),
                 Value<String?> phaseRequestId = const Value.absent(),
                 Value<DateTime?> validUntil = const Value.absent(),
+                Value<String?> schoolId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SesiTableCompanion(
                 id: id,
@@ -3069,6 +4980,7 @@ class $$SesiTableTableTableManager
                 accessId: accessId,
                 phaseRequestId: phaseRequestId,
                 validUntil: validUntil,
+                schoolId: schoolId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3086,6 +4998,7 @@ class $$SesiTableTableTableManager
                 Value<String?> accessId = const Value.absent(),
                 Value<String?> phaseRequestId = const Value.absent(),
                 Value<DateTime?> validUntil = const Value.absent(),
+                Value<String?> schoolId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SesiTableCompanion.insert(
                 id: id,
@@ -3101,6 +5014,7 @@ class $$SesiTableTableTableManager
                 accessId: accessId,
                 phaseRequestId: phaseRequestId,
                 validUntil: validUntil,
+                schoolId: schoolId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3486,6 +5400,7 @@ typedef $$SiswaOfflineTableTableCreateCompanionBuilder =
       required String username,
       required String pin,
       required String kelasId,
+      Value<String?> schoolId,
       Value<int> rowid,
     });
 typedef $$SiswaOfflineTableTableUpdateCompanionBuilder =
@@ -3496,6 +5411,7 @@ typedef $$SiswaOfflineTableTableUpdateCompanionBuilder =
       Value<String> username,
       Value<String> pin,
       Value<String> kelasId,
+      Value<String?> schoolId,
       Value<int> rowid,
     });
 
@@ -3535,6 +5451,11 @@ class $$SiswaOfflineTableTableFilterComposer
 
   ColumnFilters<String> get kelasId => $composableBuilder(
     column: $table.kelasId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3577,6 +5498,11 @@ class $$SiswaOfflineTableTableOrderingComposer
     column: $table.kelasId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SiswaOfflineTableTableAnnotationComposer
@@ -3607,6 +5533,9 @@ class $$SiswaOfflineTableTableAnnotationComposer
 
   GeneratedColumn<String> get kelasId =>
       $composableBuilder(column: $table.kelasId, builder: (column) => column);
+
+  GeneratedColumn<String> get schoolId =>
+      $composableBuilder(column: $table.schoolId, builder: (column) => column);
 }
 
 class $$SiswaOfflineTableTableTableManager
@@ -3655,6 +5584,7 @@ class $$SiswaOfflineTableTableTableManager
                 Value<String> username = const Value.absent(),
                 Value<String> pin = const Value.absent(),
                 Value<String> kelasId = const Value.absent(),
+                Value<String?> schoolId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SiswaOfflineTableCompanion(
                 id: id,
@@ -3663,6 +5593,7 @@ class $$SiswaOfflineTableTableTableManager
                 username: username,
                 pin: pin,
                 kelasId: kelasId,
+                schoolId: schoolId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3673,6 +5604,7 @@ class $$SiswaOfflineTableTableTableManager
                 required String username,
                 required String pin,
                 required String kelasId,
+                Value<String?> schoolId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SiswaOfflineTableCompanion.insert(
                 id: id,
@@ -3681,6 +5613,7 @@ class $$SiswaOfflineTableTableTableManager
                 username: username,
                 pin: pin,
                 kelasId: kelasId,
+                schoolId: schoolId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -4233,6 +6166,891 @@ typedef $$PaketOfflineTableTableProcessedTableManager =
       PaketOfflineTableData,
       PrefetchHooks Function()
     >;
+typedef $$OfflineAssessmentSessionTableTableCreateCompanionBuilder =
+    OfflineAssessmentSessionTableCompanion Function({
+      required String id,
+      required String sesiId,
+      required String studentId,
+      required String schoolId,
+      required String categoryId,
+      required String levelId,
+      Value<String?> currentLevelId,
+      Value<String?> accessId,
+      Value<String> phase,
+      Value<String> status,
+      Value<double> score,
+      Value<int> timeSpentSec,
+      Value<int> attemptNumber,
+      Value<bool> isVoid,
+      Value<int> cheatStrikes,
+      required DateTime startedAt,
+      required DateTime completedAt,
+      Value<String> syncStatus,
+      Value<bool> isSynced,
+      Value<DateTime?> syncedAt,
+      Value<int> rowid,
+    });
+typedef $$OfflineAssessmentSessionTableTableUpdateCompanionBuilder =
+    OfflineAssessmentSessionTableCompanion Function({
+      Value<String> id,
+      Value<String> sesiId,
+      Value<String> studentId,
+      Value<String> schoolId,
+      Value<String> categoryId,
+      Value<String> levelId,
+      Value<String?> currentLevelId,
+      Value<String?> accessId,
+      Value<String> phase,
+      Value<String> status,
+      Value<double> score,
+      Value<int> timeSpentSec,
+      Value<int> attemptNumber,
+      Value<bool> isVoid,
+      Value<int> cheatStrikes,
+      Value<DateTime> startedAt,
+      Value<DateTime> completedAt,
+      Value<String> syncStatus,
+      Value<bool> isSynced,
+      Value<DateTime?> syncedAt,
+      Value<int> rowid,
+    });
+
+class $$OfflineAssessmentSessionTableTableFilterComposer
+    extends Composer<_$AppDatabase, $OfflineAssessmentSessionTableTable> {
+  $$OfflineAssessmentSessionTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sesiId => $composableBuilder(
+    column: $table.sesiId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get levelId => $composableBuilder(
+    column: $table.levelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currentLevelId => $composableBuilder(
+    column: $table.currentLevelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accessId => $composableBuilder(
+    column: $table.accessId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isVoid => $composableBuilder(
+    column: $table.isVoid,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get cheatStrikes => $composableBuilder(
+    column: $table.cheatStrikes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OfflineAssessmentSessionTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $OfflineAssessmentSessionTableTable> {
+  $$OfflineAssessmentSessionTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sesiId => $composableBuilder(
+    column: $table.sesiId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get studentId => $composableBuilder(
+    column: $table.studentId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get schoolId => $composableBuilder(
+    column: $table.schoolId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get levelId => $composableBuilder(
+    column: $table.levelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currentLevelId => $composableBuilder(
+    column: $table.currentLevelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accessId => $composableBuilder(
+    column: $table.accessId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get phase => $composableBuilder(
+    column: $table.phase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isVoid => $composableBuilder(
+    column: $table.isVoid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cheatStrikes => $composableBuilder(
+    column: $table.cheatStrikes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get syncedAt => $composableBuilder(
+    column: $table.syncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OfflineAssessmentSessionTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OfflineAssessmentSessionTableTable> {
+  $$OfflineAssessmentSessionTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sesiId =>
+      $composableBuilder(column: $table.sesiId, builder: (column) => column);
+
+  GeneratedColumn<String> get studentId =>
+      $composableBuilder(column: $table.studentId, builder: (column) => column);
+
+  GeneratedColumn<String> get schoolId =>
+      $composableBuilder(column: $table.schoolId, builder: (column) => column);
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get levelId =>
+      $composableBuilder(column: $table.levelId, builder: (column) => column);
+
+  GeneratedColumn<String> get currentLevelId => $composableBuilder(
+    column: $table.currentLevelId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accessId =>
+      $composableBuilder(column: $table.accessId, builder: (column) => column);
+
+  GeneratedColumn<String> get phase =>
+      $composableBuilder(column: $table.phase, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<double> get score =>
+      $composableBuilder(column: $table.score, builder: (column) => column);
+
+  GeneratedColumn<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get attemptNumber => $composableBuilder(
+    column: $table.attemptNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isVoid =>
+      $composableBuilder(column: $table.isVoid, builder: (column) => column);
+
+  GeneratedColumn<int> get cheatStrikes => $composableBuilder(
+    column: $table.cheatStrikes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get completedAt => $composableBuilder(
+    column: $table.completedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get syncedAt =>
+      $composableBuilder(column: $table.syncedAt, builder: (column) => column);
+}
+
+class $$OfflineAssessmentSessionTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OfflineAssessmentSessionTableTable,
+          OfflineAssessmentSessionTableData,
+          $$OfflineAssessmentSessionTableTableFilterComposer,
+          $$OfflineAssessmentSessionTableTableOrderingComposer,
+          $$OfflineAssessmentSessionTableTableAnnotationComposer,
+          $$OfflineAssessmentSessionTableTableCreateCompanionBuilder,
+          $$OfflineAssessmentSessionTableTableUpdateCompanionBuilder,
+          (
+            OfflineAssessmentSessionTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $OfflineAssessmentSessionTableTable,
+              OfflineAssessmentSessionTableData
+            >,
+          ),
+          OfflineAssessmentSessionTableData,
+          PrefetchHooks Function()
+        > {
+  $$OfflineAssessmentSessionTableTableTableManager(
+    _$AppDatabase db,
+    $OfflineAssessmentSessionTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OfflineAssessmentSessionTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$OfflineAssessmentSessionTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OfflineAssessmentSessionTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sesiId = const Value.absent(),
+                Value<String> studentId = const Value.absent(),
+                Value<String> schoolId = const Value.absent(),
+                Value<String> categoryId = const Value.absent(),
+                Value<String> levelId = const Value.absent(),
+                Value<String?> currentLevelId = const Value.absent(),
+                Value<String?> accessId = const Value.absent(),
+                Value<String> phase = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<double> score = const Value.absent(),
+                Value<int> timeSpentSec = const Value.absent(),
+                Value<int> attemptNumber = const Value.absent(),
+                Value<bool> isVoid = const Value.absent(),
+                Value<int> cheatStrikes = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime> completedAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<DateTime?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineAssessmentSessionTableCompanion(
+                id: id,
+                sesiId: sesiId,
+                studentId: studentId,
+                schoolId: schoolId,
+                categoryId: categoryId,
+                levelId: levelId,
+                currentLevelId: currentLevelId,
+                accessId: accessId,
+                phase: phase,
+                status: status,
+                score: score,
+                timeSpentSec: timeSpentSec,
+                attemptNumber: attemptNumber,
+                isVoid: isVoid,
+                cheatStrikes: cheatStrikes,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                syncStatus: syncStatus,
+                isSynced: isSynced,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sesiId,
+                required String studentId,
+                required String schoolId,
+                required String categoryId,
+                required String levelId,
+                Value<String?> currentLevelId = const Value.absent(),
+                Value<String?> accessId = const Value.absent(),
+                Value<String> phase = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<double> score = const Value.absent(),
+                Value<int> timeSpentSec = const Value.absent(),
+                Value<int> attemptNumber = const Value.absent(),
+                Value<bool> isVoid = const Value.absent(),
+                Value<int> cheatStrikes = const Value.absent(),
+                required DateTime startedAt,
+                required DateTime completedAt,
+                Value<String> syncStatus = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<DateTime?> syncedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineAssessmentSessionTableCompanion.insert(
+                id: id,
+                sesiId: sesiId,
+                studentId: studentId,
+                schoolId: schoolId,
+                categoryId: categoryId,
+                levelId: levelId,
+                currentLevelId: currentLevelId,
+                accessId: accessId,
+                phase: phase,
+                status: status,
+                score: score,
+                timeSpentSec: timeSpentSec,
+                attemptNumber: attemptNumber,
+                isVoid: isVoid,
+                cheatStrikes: cheatStrikes,
+                startedAt: startedAt,
+                completedAt: completedAt,
+                syncStatus: syncStatus,
+                isSynced: isSynced,
+                syncedAt: syncedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $OfflineAssessmentSessionTableTable,
+                    OfflineAssessmentSessionTableData
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $OfflineAssessmentSessionTableTable,
+                    OfflineAssessmentSessionTableData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OfflineAssessmentSessionTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OfflineAssessmentSessionTableTable,
+      OfflineAssessmentSessionTableData,
+      $$OfflineAssessmentSessionTableTableFilterComposer,
+      $$OfflineAssessmentSessionTableTableOrderingComposer,
+      $$OfflineAssessmentSessionTableTableAnnotationComposer,
+      $$OfflineAssessmentSessionTableTableCreateCompanionBuilder,
+      $$OfflineAssessmentSessionTableTableUpdateCompanionBuilder,
+      (
+        OfflineAssessmentSessionTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $OfflineAssessmentSessionTableTable,
+          OfflineAssessmentSessionTableData
+        >,
+      ),
+      OfflineAssessmentSessionTableData,
+      PrefetchHooks Function()
+    >;
+typedef $$OfflineStudentAnswerTableTableCreateCompanionBuilder =
+    OfflineStudentAnswerTableCompanion Function({
+      required String id,
+      required String sessionId,
+      required String questionId,
+      required String answerData,
+      Value<bool?> isCorrect,
+      Value<double?> score,
+      Value<int?> timeSpentSec,
+      Value<String> status,
+      required DateTime answeredAt,
+      Value<String> syncStatus,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+typedef $$OfflineStudentAnswerTableTableUpdateCompanionBuilder =
+    OfflineStudentAnswerTableCompanion Function({
+      Value<String> id,
+      Value<String> sessionId,
+      Value<String> questionId,
+      Value<String> answerData,
+      Value<bool?> isCorrect,
+      Value<double?> score,
+      Value<int?> timeSpentSec,
+      Value<String> status,
+      Value<DateTime> answeredAt,
+      Value<String> syncStatus,
+      Value<bool> isSynced,
+      Value<int> rowid,
+    });
+
+class $$OfflineStudentAnswerTableTableFilterComposer
+    extends Composer<_$AppDatabase, $OfflineStudentAnswerTableTable> {
+  $$OfflineStudentAnswerTableTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get answerData => $composableBuilder(
+    column: $table.answerData,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isCorrect => $composableBuilder(
+    column: $table.isCorrect,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$OfflineStudentAnswerTableTableOrderingComposer
+    extends Composer<_$AppDatabase, $OfflineStudentAnswerTableTable> {
+  $$OfflineStudentAnswerTableTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionId => $composableBuilder(
+    column: $table.sessionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get answerData => $composableBuilder(
+    column: $table.answerData,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isCorrect => $composableBuilder(
+    column: $table.isCorrect,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get score => $composableBuilder(
+    column: $table.score,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get isSynced => $composableBuilder(
+    column: $table.isSynced,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$OfflineStudentAnswerTableTableAnnotationComposer
+    extends Composer<_$AppDatabase, $OfflineStudentAnswerTableTable> {
+  $$OfflineStudentAnswerTableTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get sessionId =>
+      $composableBuilder(column: $table.sessionId, builder: (column) => column);
+
+  GeneratedColumn<String> get questionId => $composableBuilder(
+    column: $table.questionId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get answerData => $composableBuilder(
+    column: $table.answerData,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isCorrect =>
+      $composableBuilder(column: $table.isCorrect, builder: (column) => column);
+
+  GeneratedColumn<double> get score =>
+      $composableBuilder(column: $table.score, builder: (column) => column);
+
+  GeneratedColumn<int> get timeSpentSec => $composableBuilder(
+    column: $table.timeSpentSec,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get answeredAt => $composableBuilder(
+    column: $table.answeredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syncStatus => $composableBuilder(
+    column: $table.syncStatus,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get isSynced =>
+      $composableBuilder(column: $table.isSynced, builder: (column) => column);
+}
+
+class $$OfflineStudentAnswerTableTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $OfflineStudentAnswerTableTable,
+          OfflineStudentAnswerTableData,
+          $$OfflineStudentAnswerTableTableFilterComposer,
+          $$OfflineStudentAnswerTableTableOrderingComposer,
+          $$OfflineStudentAnswerTableTableAnnotationComposer,
+          $$OfflineStudentAnswerTableTableCreateCompanionBuilder,
+          $$OfflineStudentAnswerTableTableUpdateCompanionBuilder,
+          (
+            OfflineStudentAnswerTableData,
+            BaseReferences<
+              _$AppDatabase,
+              $OfflineStudentAnswerTableTable,
+              OfflineStudentAnswerTableData
+            >,
+          ),
+          OfflineStudentAnswerTableData,
+          PrefetchHooks Function()
+        > {
+  $$OfflineStudentAnswerTableTableTableManager(
+    _$AppDatabase db,
+    $OfflineStudentAnswerTableTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$OfflineStudentAnswerTableTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$OfflineStudentAnswerTableTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$OfflineStudentAnswerTableTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<String> questionId = const Value.absent(),
+                Value<String> answerData = const Value.absent(),
+                Value<bool?> isCorrect = const Value.absent(),
+                Value<double?> score = const Value.absent(),
+                Value<int?> timeSpentSec = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> answeredAt = const Value.absent(),
+                Value<String> syncStatus = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineStudentAnswerTableCompanion(
+                id: id,
+                sessionId: sessionId,
+                questionId: questionId,
+                answerData: answerData,
+                isCorrect: isCorrect,
+                score: score,
+                timeSpentSec: timeSpentSec,
+                status: status,
+                answeredAt: answeredAt,
+                syncStatus: syncStatus,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String sessionId,
+                required String questionId,
+                required String answerData,
+                Value<bool?> isCorrect = const Value.absent(),
+                Value<double?> score = const Value.absent(),
+                Value<int?> timeSpentSec = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                required DateTime answeredAt,
+                Value<String> syncStatus = const Value.absent(),
+                Value<bool> isSynced = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => OfflineStudentAnswerTableCompanion.insert(
+                id: id,
+                sessionId: sessionId,
+                questionId: questionId,
+                answerData: answerData,
+                isCorrect: isCorrect,
+                score: score,
+                timeSpentSec: timeSpentSec,
+                status: status,
+                answeredAt: answeredAt,
+                syncStatus: syncStatus,
+                isSynced: isSynced,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    $OfflineStudentAnswerTableTable,
+                    OfflineStudentAnswerTableData
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $OfflineStudentAnswerTableTable,
+                    OfflineStudentAnswerTableData
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$OfflineStudentAnswerTableTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $OfflineStudentAnswerTableTable,
+      OfflineStudentAnswerTableData,
+      $$OfflineStudentAnswerTableTableFilterComposer,
+      $$OfflineStudentAnswerTableTableOrderingComposer,
+      $$OfflineStudentAnswerTableTableAnnotationComposer,
+      $$OfflineStudentAnswerTableTableCreateCompanionBuilder,
+      $$OfflineStudentAnswerTableTableUpdateCompanionBuilder,
+      (
+        OfflineStudentAnswerTableData,
+        BaseReferences<
+          _$AppDatabase,
+          $OfflineStudentAnswerTableTable,
+          OfflineStudentAnswerTableData
+        >,
+      ),
+      OfflineStudentAnswerTableData,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -4247,4 +7065,15 @@ class $AppDatabaseManager {
       $$SubmissionTableTableTableManager(_db, _db.submissionTable);
   $$PaketOfflineTableTableTableManager get paketOfflineTable =>
       $$PaketOfflineTableTableTableManager(_db, _db.paketOfflineTable);
+  $$OfflineAssessmentSessionTableTableTableManager
+  get offlineAssessmentSessionTable =>
+      $$OfflineAssessmentSessionTableTableTableManager(
+        _db,
+        _db.offlineAssessmentSessionTable,
+      );
+  $$OfflineStudentAnswerTableTableTableManager get offlineStudentAnswerTable =>
+      $$OfflineStudentAnswerTableTableTableManager(
+        _db,
+        _db.offlineStudentAnswerTable,
+      );
 }

@@ -278,7 +278,7 @@ serve(async (req: Request) => {
       // 7. Ambil siswa dari kelas yang dipilih
       const { data: studentsData } = await adminClient
         .from('students')
-        .select('id, nisn, full_name, username, class_id, gender')
+        .select('id, nisn, full_name, username, class_id, gender, school_id')
         .in('class_id', selectedClassIds);
 
       const mainPhase = activeStages?.[0]?.phase ?? packagesList[0]?.phase ?? 'Asesmen';
@@ -288,6 +288,7 @@ serve(async (req: Request) => {
 
       return Response.json({
         success: true,
+        schoolId: schoolId,
         phase: mainPhase,
         accessId: mainAccessId,
         phaseRequestId: mainPhaseReqId,

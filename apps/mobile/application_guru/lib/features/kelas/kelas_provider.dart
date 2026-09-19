@@ -182,6 +182,7 @@ class KelasNotifier extends _$KelasNotifier {
       final DateTime? validUntil = data['validUntil'] != null
           ? DateTime.tryParse(data['validUntil'].toString())
           : null;
+      final String? schoolId = data['schoolId']?.toString();
 
       log('[Kelas] Berhasil unduh ${questions.length} soal dan ${students.length} siswa.');
       log('[Kelas] Fase: $faseNama, accessId: $accessId, validUntil: $validUntil');
@@ -205,10 +206,16 @@ class KelasNotifier extends _$KelasNotifier {
             accessId: drift.Value(accessId),
             phaseRequestId: drift.Value(phaseRequestId),
             validUntil: drift.Value(validUntil),
+            schoolId: drift.Value(schoolId),
           ),
         );
       } else {
         sesiId = aktifSesi.id;
+        if (schoolId != null && aktifSesi.schoolId == null) {
+          await (db.update(db.sesiTable)..where((s) => s.id.equals(sesiId))).write(
+            SesiTableCompanion(schoolId: drift.Value(schoolId)),
+          );
+        }
       }
 
       // Simpan Siswa ke SQLite lokal untuk login offline
@@ -219,6 +226,7 @@ class KelasNotifier extends _$KelasNotifier {
           final studentId = s['id'].toString();
           final uname = s['username']?.toString().trim();
           final nisn = s['nisn']?.toString().trim();
+          final studentSchoolId = s['school_id']?.toString() ?? schoolId;
           final username = (uname != null && uname.isNotEmpty && uname != 'null')
               ? uname
               : ((nisn != null && nisn.isNotEmpty && nisn != 'null')
@@ -234,6 +242,7 @@ class KelasNotifier extends _$KelasNotifier {
               username: username,
               pin: defaultPin,
               kelasId: s['class_id'].toString(),
+              schoolId: drift.Value(studentSchoolId),
             ),
             mode: drift.InsertMode.insertOrReplace,
           );
