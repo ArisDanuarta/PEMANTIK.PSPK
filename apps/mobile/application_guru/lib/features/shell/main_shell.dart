@@ -7,7 +7,7 @@ import 'server_status_provider.dart';
 
 import '../dashboard/dashboard_page.dart';
 import '../kelas/kelas_page.dart';
-import '../siswa/siswa_page.dart';
+import '../asesmen/asesmen_page.dart';
 import '../intervensi/intervensi_page.dart';
 import '../sesi/sesi_page.dart';
 
@@ -34,7 +34,7 @@ class _MainShellState extends ConsumerState<MainShell> {
       DashboardPage(),
       KelasPage(),
       SesiPage(),
-      SiswaPage(),
+      AsesmenPage(),
       IntervensiPage(),
     ];
   }
@@ -96,11 +96,11 @@ class _MainShellState extends ConsumerState<MainShell> {
               label: 'Sesi Ujian',
             ),
 
-            // ── 3. Siswa ─────────────────────────────────────────────
+            // ── 3. Asesmen ───────────────────────────────────────────
             const NavigationDestination(
-              icon: Icon(Icons.people_outline),
-              selectedIcon: Icon(Icons.people),
-              label: 'Siswa',
+              icon: Icon(Icons.quiz_outlined),
+              selectedIcon: Icon(Icons.quiz),
+              label: 'Asesmen',
             ),
 
             // ── 4. Intervensi ─────────────────────────────────────────

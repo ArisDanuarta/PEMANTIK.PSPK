@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:drift/drift.dart' as drift;
 import '../../core/database/app_database.dart';
 import '../../core/supabase/supabase_client.dart';
+import '../kelas/kelas_provider.dart';
 
 class LevelDetail {
   final String levelId;
@@ -43,12 +43,25 @@ class PaketDetail {
   });
 }
 
+class KelasSiapDetail {
+  final String kelasId;
+  final String namaKelas;
+  final int jumlahSiswa;
+
+  const KelasSiapDetail({
+    required this.kelasId,
+    required this.namaKelas,
+    required this.jumlahSiswa,
+  });
+}
+
 class SesiStats {
   final int totalSiswa;
   final int totalSoal;
   final int totalLevel;
   final List<PaketDetail> packages;
   final List<LevelDetail> levels; // Flat list for legacy support
+  final List<KelasSiapDetail> kelasSiap;
 
   const SesiStats({
     required this.totalSiswa,
@@ -56,19 +69,35 @@ class SesiStats {
     required this.totalLevel,
     required this.packages,
     required this.levels,
+    this.kelasSiap = const [],
   });
 }
 
 final sesiStatsProvider = FutureProvider.family<SesiStats, String>((ref, sesiId) async {
   final db = ref.watch(databaseProvider);
   
-  // 1. Hitung Total Siswa
-  final countSiswaExp = db.siswaOfflineTable.id.count();
-  final siswaQuery = db.selectOnly(db.siswaOfflineTable)
-    ..addColumns([countSiswaExp])
-    ..where(db.siswaOfflineTable.sesiId.equals(sesiId));
-  final siswaRow = await siswaQuery.getSingle();
-  final totalSiswa = siswaRow.read(countSiswaExp) ?? 0;
+  // 1. Ambil data Siswa Offline & Kelas Siap
+  final offlineStudents = await (db.select(db.siswaOfflineTable)
+    ..where((s) => s.sesiId.equals(sesiId))).get();
+  final totalSiswa = offlineStudents.length;
+
+  final Map<String, int> siswaPerKelas = {};
+  for (var s in offlineStudents) {
+    siswaPerKelas[s.kelasId] = (siswaPerKelas[s.kelasId] ?? 0) + 1;
+  }
+
+  final kelasList = ref.watch(kelasProvider).kelas;
+  final List<KelasSiapDetail> kelasSiap = [];
+  siswaPerKelas.forEach((kId, count) {
+    final match = kelasList.where((k) => k.id == kId).firstOrNull;
+    final nama = match?.nama ?? 'Kelas ${kId.length > 6 ? kId.substring(0, 6) : kId}';
+    kelasSiap.add(KelasSiapDetail(
+      kelasId: kId,
+      namaKelas: nama,
+      jumlahSiswa: count,
+    ));
+  });
+  kelasSiap.sort((a, b) => a.namaKelas.compareTo(b.namaKelas));
 
   // 2. Cek apakah ada data di tabel paket_offline
   final localPaketRows = await db.getPaketBySesi(sesiId);
@@ -247,5 +276,6 @@ final sesiStatsProvider = FutureProvider.family<SesiStats, String>((ref, sesiId)
     totalLevel: totalLevel > 0 ? totalLevel : allLevels.length,
     packages: packages,
     levels: allLevels,
+    kelasSiap: kelasSiap,
   );
 });

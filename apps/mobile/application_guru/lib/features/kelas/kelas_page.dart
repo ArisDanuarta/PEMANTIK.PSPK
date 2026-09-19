@@ -5,6 +5,7 @@ import '../../core/theme/app_colors.dart';
 import '../../shared/widgets/loading_spinner.dart';
 import '../../shared/widgets/empty_state.dart';
 
+import 'kelas_detail_siswa_page.dart';
 import 'kelas_provider.dart';
 import 'kelas_state.dart';
 import 'widgets/kelas_list_view.dart';
@@ -117,8 +118,8 @@ class KelasPage extends ConsumerWidget {
                   : const Icon(Icons.download, color: Colors.white),
               label: Text(
                 state.isDownloading
-                    ? 'Mengunduh Data...'
-                    : 'Download ${state.selectedClassIds.length} Kelas',
+                    ? 'Mengunduh Akun Siswa...'
+                    : 'Download Akun Siswa (${state.selectedClassIds.length} Kelas)',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
               ),
             )
@@ -152,9 +153,12 @@ class KelasPage extends ConsumerWidget {
         ref.read(kelasProvider.notifier).toggleClassSelection(classId);
       },
       onKelasTap: (kelas) {
-        // Toggle selection instead of viewing details when clicking the card body?
-        // Or keep viewing details. For now let's just toggle selection
-        ref.read(kelasProvider.notifier).toggleClassSelection(kelas.id);
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => KelasDetailSiswaPage(kelas: kelas),
+          ),
+        );
       },
     );
   }
