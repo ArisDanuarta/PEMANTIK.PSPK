@@ -35,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -68,6 +68,15 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(siswaOfflineTable, siswaOfflineTable.schoolId);
         await m.createTable(offlineAssessmentSessionTable);
         await m.createTable(offlineStudentAnswerTable);
+      }
+      if (from < 6) {
+        await m.addColumn(soalOfflineTable, soalOfflineTable.questionType);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.instruction);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.questionImageUrl);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.questionAudioUrl);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.questionVideoUrl);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.optionsJson);
+        await m.addColumn(soalOfflineTable, soalOfflineTable.localMediaFilenames);
       }
     },
   );

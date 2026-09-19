@@ -8,6 +8,7 @@ import '../../core/database/app_database.dart';
 import '../../core/supabase/supabase_client.dart';
 import '../sesi/aktif_sesi_provider.dart';
 import 'asesmen_state.dart';
+import 'services/offline_media_downloader.dart';
 
 final asesmenProvider = NotifierProvider<AsesmenNotifier, AsesmenState>(
   AsesmenNotifier.new,
@@ -255,14 +256,44 @@ class AsesmenNotifier extends Notifier<AsesmenState> {
         }
       }
 
-      state = state.copyWith(
-        downloadProgress: 0.6,
-        downloadProgressMessage: 'Menyimpan rincian tingkat ke SQLite HP...',
-      );
-
       // Filter paket yang dipilih oleh guru
       final selectedPkgs = allPackages.where((p) => state.selectedPackageIds.contains(p['id'].toString())).toList();
       final selectedQuestions = allQuestions.where((q) => state.selectedPackageIds.contains(q['category_id']?.toString())).toList();
+
+      // Ekstraksi dan download seluruh aset fisik media (gambar stimulus, video, audio, pilihan gambar)
+      final mediaDownloader = ref.read(offlineMediaDownloaderProvider);
+      final Set<String> allMediaUrls = {};
+      for (var q in selectedQuestions) {
+        if (q is Map<String, dynamic>) {
+          allMediaUrls.addAll(mediaDownloader.extractMediaUrls(q));
+        } else if (q is Map) {
+          allMediaUrls.addAll(mediaDownloader.extractMediaUrls(Map<String, dynamic>.from(q)));
+        }
+      }
+
+      Map<String, String> urlToFilename = {};
+      if (allMediaUrls.isNotEmpty) {
+        state = state.copyWith(
+          downloadProgress: 0.6,
+          downloadProgressMessage: 'Mengunduh aset media (0/${allMediaUrls.length} file)...',
+        );
+
+        urlToFilename = await mediaDownloader.downloadMediaFiles(
+          urls: allMediaUrls,
+          onProgress: (current, total, currentUrl) {
+            final progress = 0.6 + (0.25 * (current / total));
+            state = state.copyWith(
+              downloadProgress: progress,
+              downloadProgressMessage: 'Mengunduh media asesmen ($current/$total file)...',
+            );
+          },
+        );
+      }
+
+      state = state.copyWith(
+        downloadProgress: 0.85,
+        downloadProgressMessage: 'Menyimpan rincian tingkat ke SQLite HP...',
+      );
 
       await db.batch((batch) {
         // 1. Simpan Paket Offline
@@ -286,42 +317,67 @@ class AsesmenNotifier extends Notifier<AsesmenState> {
 
         // 2. Simpan Butir-Butir Soal
         for (var q in selectedQuestions) {
+          final qMap = q is Map<String, dynamic> ? q : Map<String, dynamic>.from(q as Map);
           String opsiA = '';
           String opsiB = '';
           String opsiC = '';
           String opsiD = '';
 
-          if (q['options'] != null && q['options'] is List) {
-            final opts = q['options'] as List;
-            if (opts.isNotEmpty) opsiA = opts[0].toString();
-            if (opts.length > 1) opsiB = opts[1].toString();
-            if (opts.length > 2) opsiC = opts[2].toString();
-            if (opts.length > 3) opsiD = opts[3].toString();
+          final rawOpts = qMap['options'];
+          if (rawOpts != null && rawOpts is List) {
+            if (rawOpts.isNotEmpty) opsiA = rawOpts[0].toString();
+            if (rawOpts.length > 1) opsiB = rawOpts[1].toString();
+            if (rawOpts.length > 2) opsiC = rawOpts[2].toString();
+            if (rawOpts.length > 3) opsiD = rawOpts[3].toString();
           }
 
           String jawabanBenar = '';
-          if (q['correct_answer'] != null) {
-            if (q['correct_answer'] is Map || q['correct_answer'] is List) {
-              jawabanBenar = jsonEncode(q['correct_answer']);
+          if (qMap['correct_answer'] != null) {
+            if (qMap['correct_answer'] is Map || qMap['correct_answer'] is List) {
+              jawabanBenar = jsonEncode(qMap['correct_answer']);
             } else {
-              jawabanBenar = q['correct_answer'].toString();
+              jawabanBenar = qMap['correct_answer'].toString();
             }
           }
+
+          // Kumpulkan mapping media lokal khusus untuk soal ini
+          final questionMediaUrls = mediaDownloader.extractMediaUrls(qMap);
+          final questionLocalMedia = <String, String>{};
+          for (final u in questionMediaUrls) {
+            if (urlToFilename.containsKey(u)) {
+              questionLocalMedia[u] = urlToFilename[u]!;
+            }
+          }
+
+          final questionType = qMap['question_type']?.toString() ?? 'multiple_choice';
+          final instruction = qMap['question_instruction']?.toString() ?? qMap['instruction']?.toString();
+          final questionImageUrl = qMap['question_image_url']?.toString() ?? qMap['image_url']?.toString();
+          final questionAudioUrl = qMap['question_audio_url']?.toString() ?? qMap['audio_url']?.toString();
+          final questionVideoUrl = qMap['question_video_url']?.toString() ?? qMap['video_url']?.toString();
+          final optionsJson = rawOpts != null ? jsonEncode(rawOpts) : null;
+          final localMediaFilenamesJson = questionLocalMedia.isNotEmpty ? jsonEncode(questionLocalMedia) : null;
 
           batch.insert(
             db.soalOfflineTable,
             SoalOfflineTableCompanion.insert(
-              id: q['id'].toString(),
+              id: qMap['id'].toString(),
               sesiId: sesiId,
-              pertanyaan: q['question_text']?.toString() ?? '',
+              pertanyaan: qMap['question_text']?.toString() ?? '',
               opsiA: opsiA,
               opsiB: opsiB,
               opsiC: opsiC,
               opsiD: drift.Value(opsiD),
               jawabanBenar: jawabanBenar,
-              nomorUrut: (q['order_index'] as num?)?.toInt() ?? 0,
-              levelId: drift.Value(q['level_id']?.toString()),
-              kategoriId: drift.Value(q['category_id']?.toString()),
+              nomorUrut: (qMap['order_index'] as num?)?.toInt() ?? 0,
+              levelId: drift.Value(qMap['level_id']?.toString()),
+              kategoriId: drift.Value(qMap['category_id']?.toString()),
+              questionType: drift.Value(questionType),
+              instruction: drift.Value(instruction),
+              questionImageUrl: drift.Value(questionImageUrl),
+              questionAudioUrl: drift.Value(questionAudioUrl),
+              questionVideoUrl: drift.Value(questionVideoUrl),
+              optionsJson: drift.Value(optionsJson),
+              localMediaFilenames: drift.Value(localMediaFilenamesJson),
             ),
             mode: drift.InsertMode.insertOrReplace,
           );

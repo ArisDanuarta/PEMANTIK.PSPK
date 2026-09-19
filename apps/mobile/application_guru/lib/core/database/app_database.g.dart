@@ -949,6 +949,84 @@ class $SoalOfflineTableTable extends SoalOfflineTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _questionTypeMeta = const VerificationMeta(
+    'questionType',
+  );
+  @override
+  late final GeneratedColumn<String> questionType = GeneratedColumn<String>(
+    'question_type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('multiple_choice'),
+  );
+  static const VerificationMeta _instructionMeta = const VerificationMeta(
+    'instruction',
+  );
+  @override
+  late final GeneratedColumn<String> instruction = GeneratedColumn<String>(
+    'instruction',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _questionImageUrlMeta = const VerificationMeta(
+    'questionImageUrl',
+  );
+  @override
+  late final GeneratedColumn<String> questionImageUrl = GeneratedColumn<String>(
+    'question_image_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _questionAudioUrlMeta = const VerificationMeta(
+    'questionAudioUrl',
+  );
+  @override
+  late final GeneratedColumn<String> questionAudioUrl = GeneratedColumn<String>(
+    'question_audio_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _questionVideoUrlMeta = const VerificationMeta(
+    'questionVideoUrl',
+  );
+  @override
+  late final GeneratedColumn<String> questionVideoUrl = GeneratedColumn<String>(
+    'question_video_url',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _optionsJsonMeta = const VerificationMeta(
+    'optionsJson',
+  );
+  @override
+  late final GeneratedColumn<String> optionsJson = GeneratedColumn<String>(
+    'options_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _localMediaFilenamesMeta =
+      const VerificationMeta('localMediaFilenames');
+  @override
+  late final GeneratedColumn<String> localMediaFilenames =
+      GeneratedColumn<String>(
+        'local_media_filenames',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -962,6 +1040,13 @@ class $SoalOfflineTableTable extends SoalOfflineTable
     nomorUrut,
     levelId,
     kategoriId,
+    questionType,
+    instruction,
+    questionImageUrl,
+    questionAudioUrl,
+    questionVideoUrl,
+    optionsJson,
+    localMediaFilenames,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1057,6 +1142,69 @@ class $SoalOfflineTableTable extends SoalOfflineTable
         kategoriId.isAcceptableOrUnknown(data['kategori_id']!, _kategoriIdMeta),
       );
     }
+    if (data.containsKey('question_type')) {
+      context.handle(
+        _questionTypeMeta,
+        questionType.isAcceptableOrUnknown(
+          data['question_type']!,
+          _questionTypeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('instruction')) {
+      context.handle(
+        _instructionMeta,
+        instruction.isAcceptableOrUnknown(
+          data['instruction']!,
+          _instructionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('question_image_url')) {
+      context.handle(
+        _questionImageUrlMeta,
+        questionImageUrl.isAcceptableOrUnknown(
+          data['question_image_url']!,
+          _questionImageUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('question_audio_url')) {
+      context.handle(
+        _questionAudioUrlMeta,
+        questionAudioUrl.isAcceptableOrUnknown(
+          data['question_audio_url']!,
+          _questionAudioUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('question_video_url')) {
+      context.handle(
+        _questionVideoUrlMeta,
+        questionVideoUrl.isAcceptableOrUnknown(
+          data['question_video_url']!,
+          _questionVideoUrlMeta,
+        ),
+      );
+    }
+    if (data.containsKey('options_json')) {
+      context.handle(
+        _optionsJsonMeta,
+        optionsJson.isAcceptableOrUnknown(
+          data['options_json']!,
+          _optionsJsonMeta,
+        ),
+      );
+    }
+    if (data.containsKey('local_media_filenames')) {
+      context.handle(
+        _localMediaFilenamesMeta,
+        localMediaFilenames.isAcceptableOrUnknown(
+          data['local_media_filenames']!,
+          _localMediaFilenamesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1110,6 +1258,34 @@ class $SoalOfflineTableTable extends SoalOfflineTable
         DriftSqlType.string,
         data['${effectivePrefix}kategori_id'],
       ),
+      questionType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_type'],
+      )!,
+      instruction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}instruction'],
+      ),
+      questionImageUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_image_url'],
+      ),
+      questionAudioUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_audio_url'],
+      ),
+      questionVideoUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}question_video_url'],
+      ),
+      optionsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}options_json'],
+      ),
+      localMediaFilenames: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_media_filenames'],
+      ),
     );
   }
 
@@ -1132,6 +1308,13 @@ class SoalOfflineTableData extends DataClass
   final int nomorUrut;
   final String? levelId;
   final String? kategoriId;
+  final String questionType;
+  final String? instruction;
+  final String? questionImageUrl;
+  final String? questionAudioUrl;
+  final String? questionVideoUrl;
+  final String? optionsJson;
+  final String? localMediaFilenames;
   const SoalOfflineTableData({
     required this.id,
     required this.sesiId,
@@ -1144,6 +1327,13 @@ class SoalOfflineTableData extends DataClass
     required this.nomorUrut,
     this.levelId,
     this.kategoriId,
+    required this.questionType,
+    this.instruction,
+    this.questionImageUrl,
+    this.questionAudioUrl,
+    this.questionVideoUrl,
+    this.optionsJson,
+    this.localMediaFilenames,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1164,6 +1354,25 @@ class SoalOfflineTableData extends DataClass
     }
     if (!nullToAbsent || kategoriId != null) {
       map['kategori_id'] = Variable<String>(kategoriId);
+    }
+    map['question_type'] = Variable<String>(questionType);
+    if (!nullToAbsent || instruction != null) {
+      map['instruction'] = Variable<String>(instruction);
+    }
+    if (!nullToAbsent || questionImageUrl != null) {
+      map['question_image_url'] = Variable<String>(questionImageUrl);
+    }
+    if (!nullToAbsent || questionAudioUrl != null) {
+      map['question_audio_url'] = Variable<String>(questionAudioUrl);
+    }
+    if (!nullToAbsent || questionVideoUrl != null) {
+      map['question_video_url'] = Variable<String>(questionVideoUrl);
+    }
+    if (!nullToAbsent || optionsJson != null) {
+      map['options_json'] = Variable<String>(optionsJson);
+    }
+    if (!nullToAbsent || localMediaFilenames != null) {
+      map['local_media_filenames'] = Variable<String>(localMediaFilenames);
     }
     return map;
   }
@@ -1187,6 +1396,25 @@ class SoalOfflineTableData extends DataClass
       kategoriId: kategoriId == null && nullToAbsent
           ? const Value.absent()
           : Value(kategoriId),
+      questionType: Value(questionType),
+      instruction: instruction == null && nullToAbsent
+          ? const Value.absent()
+          : Value(instruction),
+      questionImageUrl: questionImageUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionImageUrl),
+      questionAudioUrl: questionAudioUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionAudioUrl),
+      questionVideoUrl: questionVideoUrl == null && nullToAbsent
+          ? const Value.absent()
+          : Value(questionVideoUrl),
+      optionsJson: optionsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(optionsJson),
+      localMediaFilenames: localMediaFilenames == null && nullToAbsent
+          ? const Value.absent()
+          : Value(localMediaFilenames),
     );
   }
 
@@ -1207,6 +1435,15 @@ class SoalOfflineTableData extends DataClass
       nomorUrut: serializer.fromJson<int>(json['nomorUrut']),
       levelId: serializer.fromJson<String?>(json['levelId']),
       kategoriId: serializer.fromJson<String?>(json['kategoriId']),
+      questionType: serializer.fromJson<String>(json['questionType']),
+      instruction: serializer.fromJson<String?>(json['instruction']),
+      questionImageUrl: serializer.fromJson<String?>(json['questionImageUrl']),
+      questionAudioUrl: serializer.fromJson<String?>(json['questionAudioUrl']),
+      questionVideoUrl: serializer.fromJson<String?>(json['questionVideoUrl']),
+      optionsJson: serializer.fromJson<String?>(json['optionsJson']),
+      localMediaFilenames: serializer.fromJson<String?>(
+        json['localMediaFilenames'],
+      ),
     );
   }
   @override
@@ -1224,6 +1461,13 @@ class SoalOfflineTableData extends DataClass
       'nomorUrut': serializer.toJson<int>(nomorUrut),
       'levelId': serializer.toJson<String?>(levelId),
       'kategoriId': serializer.toJson<String?>(kategoriId),
+      'questionType': serializer.toJson<String>(questionType),
+      'instruction': serializer.toJson<String?>(instruction),
+      'questionImageUrl': serializer.toJson<String?>(questionImageUrl),
+      'questionAudioUrl': serializer.toJson<String?>(questionAudioUrl),
+      'questionVideoUrl': serializer.toJson<String?>(questionVideoUrl),
+      'optionsJson': serializer.toJson<String?>(optionsJson),
+      'localMediaFilenames': serializer.toJson<String?>(localMediaFilenames),
     };
   }
 
@@ -1239,6 +1483,13 @@ class SoalOfflineTableData extends DataClass
     int? nomorUrut,
     Value<String?> levelId = const Value.absent(),
     Value<String?> kategoriId = const Value.absent(),
+    String? questionType,
+    Value<String?> instruction = const Value.absent(),
+    Value<String?> questionImageUrl = const Value.absent(),
+    Value<String?> questionAudioUrl = const Value.absent(),
+    Value<String?> questionVideoUrl = const Value.absent(),
+    Value<String?> optionsJson = const Value.absent(),
+    Value<String?> localMediaFilenames = const Value.absent(),
   }) => SoalOfflineTableData(
     id: id ?? this.id,
     sesiId: sesiId ?? this.sesiId,
@@ -1251,6 +1502,21 @@ class SoalOfflineTableData extends DataClass
     nomorUrut: nomorUrut ?? this.nomorUrut,
     levelId: levelId.present ? levelId.value : this.levelId,
     kategoriId: kategoriId.present ? kategoriId.value : this.kategoriId,
+    questionType: questionType ?? this.questionType,
+    instruction: instruction.present ? instruction.value : this.instruction,
+    questionImageUrl: questionImageUrl.present
+        ? questionImageUrl.value
+        : this.questionImageUrl,
+    questionAudioUrl: questionAudioUrl.present
+        ? questionAudioUrl.value
+        : this.questionAudioUrl,
+    questionVideoUrl: questionVideoUrl.present
+        ? questionVideoUrl.value
+        : this.questionVideoUrl,
+    optionsJson: optionsJson.present ? optionsJson.value : this.optionsJson,
+    localMediaFilenames: localMediaFilenames.present
+        ? localMediaFilenames.value
+        : this.localMediaFilenames,
   );
   SoalOfflineTableData copyWithCompanion(SoalOfflineTableCompanion data) {
     return SoalOfflineTableData(
@@ -1271,6 +1537,27 @@ class SoalOfflineTableData extends DataClass
       kategoriId: data.kategoriId.present
           ? data.kategoriId.value
           : this.kategoriId,
+      questionType: data.questionType.present
+          ? data.questionType.value
+          : this.questionType,
+      instruction: data.instruction.present
+          ? data.instruction.value
+          : this.instruction,
+      questionImageUrl: data.questionImageUrl.present
+          ? data.questionImageUrl.value
+          : this.questionImageUrl,
+      questionAudioUrl: data.questionAudioUrl.present
+          ? data.questionAudioUrl.value
+          : this.questionAudioUrl,
+      questionVideoUrl: data.questionVideoUrl.present
+          ? data.questionVideoUrl.value
+          : this.questionVideoUrl,
+      optionsJson: data.optionsJson.present
+          ? data.optionsJson.value
+          : this.optionsJson,
+      localMediaFilenames: data.localMediaFilenames.present
+          ? data.localMediaFilenames.value
+          : this.localMediaFilenames,
     );
   }
 
@@ -1287,7 +1574,14 @@ class SoalOfflineTableData extends DataClass
           ..write('jawabanBenar: $jawabanBenar, ')
           ..write('nomorUrut: $nomorUrut, ')
           ..write('levelId: $levelId, ')
-          ..write('kategoriId: $kategoriId')
+          ..write('kategoriId: $kategoriId, ')
+          ..write('questionType: $questionType, ')
+          ..write('instruction: $instruction, ')
+          ..write('questionImageUrl: $questionImageUrl, ')
+          ..write('questionAudioUrl: $questionAudioUrl, ')
+          ..write('questionVideoUrl: $questionVideoUrl, ')
+          ..write('optionsJson: $optionsJson, ')
+          ..write('localMediaFilenames: $localMediaFilenames')
           ..write(')'))
         .toString();
   }
@@ -1305,6 +1599,13 @@ class SoalOfflineTableData extends DataClass
     nomorUrut,
     levelId,
     kategoriId,
+    questionType,
+    instruction,
+    questionImageUrl,
+    questionAudioUrl,
+    questionVideoUrl,
+    optionsJson,
+    localMediaFilenames,
   );
   @override
   bool operator ==(Object other) =>
@@ -1320,7 +1621,14 @@ class SoalOfflineTableData extends DataClass
           other.jawabanBenar == this.jawabanBenar &&
           other.nomorUrut == this.nomorUrut &&
           other.levelId == this.levelId &&
-          other.kategoriId == this.kategoriId);
+          other.kategoriId == this.kategoriId &&
+          other.questionType == this.questionType &&
+          other.instruction == this.instruction &&
+          other.questionImageUrl == this.questionImageUrl &&
+          other.questionAudioUrl == this.questionAudioUrl &&
+          other.questionVideoUrl == this.questionVideoUrl &&
+          other.optionsJson == this.optionsJson &&
+          other.localMediaFilenames == this.localMediaFilenames);
 }
 
 class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
@@ -1335,6 +1643,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
   final Value<int> nomorUrut;
   final Value<String?> levelId;
   final Value<String?> kategoriId;
+  final Value<String> questionType;
+  final Value<String?> instruction;
+  final Value<String?> questionImageUrl;
+  final Value<String?> questionAudioUrl;
+  final Value<String?> questionVideoUrl;
+  final Value<String?> optionsJson;
+  final Value<String?> localMediaFilenames;
   final Value<int> rowid;
   const SoalOfflineTableCompanion({
     this.id = const Value.absent(),
@@ -1348,6 +1663,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
     this.nomorUrut = const Value.absent(),
     this.levelId = const Value.absent(),
     this.kategoriId = const Value.absent(),
+    this.questionType = const Value.absent(),
+    this.instruction = const Value.absent(),
+    this.questionImageUrl = const Value.absent(),
+    this.questionAudioUrl = const Value.absent(),
+    this.questionVideoUrl = const Value.absent(),
+    this.optionsJson = const Value.absent(),
+    this.localMediaFilenames = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SoalOfflineTableCompanion.insert({
@@ -1362,6 +1684,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
     required int nomorUrut,
     this.levelId = const Value.absent(),
     this.kategoriId = const Value.absent(),
+    this.questionType = const Value.absent(),
+    this.instruction = const Value.absent(),
+    this.questionImageUrl = const Value.absent(),
+    this.questionAudioUrl = const Value.absent(),
+    this.questionVideoUrl = const Value.absent(),
+    this.optionsJson = const Value.absent(),
+    this.localMediaFilenames = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        sesiId = Value(sesiId),
@@ -1383,6 +1712,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
     Expression<int>? nomorUrut,
     Expression<String>? levelId,
     Expression<String>? kategoriId,
+    Expression<String>? questionType,
+    Expression<String>? instruction,
+    Expression<String>? questionImageUrl,
+    Expression<String>? questionAudioUrl,
+    Expression<String>? questionVideoUrl,
+    Expression<String>? optionsJson,
+    Expression<String>? localMediaFilenames,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1397,6 +1733,14 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
       if (nomorUrut != null) 'nomor_urut': nomorUrut,
       if (levelId != null) 'level_id': levelId,
       if (kategoriId != null) 'kategori_id': kategoriId,
+      if (questionType != null) 'question_type': questionType,
+      if (instruction != null) 'instruction': instruction,
+      if (questionImageUrl != null) 'question_image_url': questionImageUrl,
+      if (questionAudioUrl != null) 'question_audio_url': questionAudioUrl,
+      if (questionVideoUrl != null) 'question_video_url': questionVideoUrl,
+      if (optionsJson != null) 'options_json': optionsJson,
+      if (localMediaFilenames != null)
+        'local_media_filenames': localMediaFilenames,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1413,6 +1757,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
     Value<int>? nomorUrut,
     Value<String?>? levelId,
     Value<String?>? kategoriId,
+    Value<String>? questionType,
+    Value<String?>? instruction,
+    Value<String?>? questionImageUrl,
+    Value<String?>? questionAudioUrl,
+    Value<String?>? questionVideoUrl,
+    Value<String?>? optionsJson,
+    Value<String?>? localMediaFilenames,
     Value<int>? rowid,
   }) {
     return SoalOfflineTableCompanion(
@@ -1427,6 +1778,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
       nomorUrut: nomorUrut ?? this.nomorUrut,
       levelId: levelId ?? this.levelId,
       kategoriId: kategoriId ?? this.kategoriId,
+      questionType: questionType ?? this.questionType,
+      instruction: instruction ?? this.instruction,
+      questionImageUrl: questionImageUrl ?? this.questionImageUrl,
+      questionAudioUrl: questionAudioUrl ?? this.questionAudioUrl,
+      questionVideoUrl: questionVideoUrl ?? this.questionVideoUrl,
+      optionsJson: optionsJson ?? this.optionsJson,
+      localMediaFilenames: localMediaFilenames ?? this.localMediaFilenames,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1467,6 +1825,29 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
     if (kategoriId.present) {
       map['kategori_id'] = Variable<String>(kategoriId.value);
     }
+    if (questionType.present) {
+      map['question_type'] = Variable<String>(questionType.value);
+    }
+    if (instruction.present) {
+      map['instruction'] = Variable<String>(instruction.value);
+    }
+    if (questionImageUrl.present) {
+      map['question_image_url'] = Variable<String>(questionImageUrl.value);
+    }
+    if (questionAudioUrl.present) {
+      map['question_audio_url'] = Variable<String>(questionAudioUrl.value);
+    }
+    if (questionVideoUrl.present) {
+      map['question_video_url'] = Variable<String>(questionVideoUrl.value);
+    }
+    if (optionsJson.present) {
+      map['options_json'] = Variable<String>(optionsJson.value);
+    }
+    if (localMediaFilenames.present) {
+      map['local_media_filenames'] = Variable<String>(
+        localMediaFilenames.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1487,6 +1868,13 @@ class SoalOfflineTableCompanion extends UpdateCompanion<SoalOfflineTableData> {
           ..write('nomorUrut: $nomorUrut, ')
           ..write('levelId: $levelId, ')
           ..write('kategoriId: $kategoriId, ')
+          ..write('questionType: $questionType, ')
+          ..write('instruction: $instruction, ')
+          ..write('questionImageUrl: $questionImageUrl, ')
+          ..write('questionAudioUrl: $questionAudioUrl, ')
+          ..write('questionVideoUrl: $questionVideoUrl, ')
+          ..write('optionsJson: $optionsJson, ')
+          ..write('localMediaFilenames: $localMediaFilenames, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5113,6 +5501,13 @@ typedef $$SoalOfflineTableTableCreateCompanionBuilder =
       required int nomorUrut,
       Value<String?> levelId,
       Value<String?> kategoriId,
+      Value<String> questionType,
+      Value<String?> instruction,
+      Value<String?> questionImageUrl,
+      Value<String?> questionAudioUrl,
+      Value<String?> questionVideoUrl,
+      Value<String?> optionsJson,
+      Value<String?> localMediaFilenames,
       Value<int> rowid,
     });
 typedef $$SoalOfflineTableTableUpdateCompanionBuilder =
@@ -5128,6 +5523,13 @@ typedef $$SoalOfflineTableTableUpdateCompanionBuilder =
       Value<int> nomorUrut,
       Value<String?> levelId,
       Value<String?> kategoriId,
+      Value<String> questionType,
+      Value<String?> instruction,
+      Value<String?> questionImageUrl,
+      Value<String?> questionAudioUrl,
+      Value<String?> questionVideoUrl,
+      Value<String?> optionsJson,
+      Value<String?> localMediaFilenames,
       Value<int> rowid,
     });
 
@@ -5192,6 +5594,41 @@ class $$SoalOfflineTableTableFilterComposer
 
   ColumnFilters<String> get kategoriId => $composableBuilder(
     column: $table.kategoriId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionType => $composableBuilder(
+    column: $table.questionType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get instruction => $composableBuilder(
+    column: $table.instruction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionImageUrl => $composableBuilder(
+    column: $table.questionImageUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionAudioUrl => $composableBuilder(
+    column: $table.questionAudioUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get questionVideoUrl => $composableBuilder(
+    column: $table.questionVideoUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get optionsJson => $composableBuilder(
+    column: $table.optionsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localMediaFilenames => $composableBuilder(
+    column: $table.localMediaFilenames,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5259,6 +5696,41 @@ class $$SoalOfflineTableTableOrderingComposer
     column: $table.kategoriId,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get questionType => $composableBuilder(
+    column: $table.questionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get instruction => $composableBuilder(
+    column: $table.instruction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionImageUrl => $composableBuilder(
+    column: $table.questionImageUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionAudioUrl => $composableBuilder(
+    column: $table.questionAudioUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get questionVideoUrl => $composableBuilder(
+    column: $table.questionVideoUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get optionsJson => $composableBuilder(
+    column: $table.optionsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localMediaFilenames => $composableBuilder(
+    column: $table.localMediaFilenames,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SoalOfflineTableTableAnnotationComposer
@@ -5306,6 +5778,41 @@ class $$SoalOfflineTableTableAnnotationComposer
 
   GeneratedColumn<String> get kategoriId => $composableBuilder(
     column: $table.kategoriId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get questionType => $composableBuilder(
+    column: $table.questionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get instruction => $composableBuilder(
+    column: $table.instruction,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get questionImageUrl => $composableBuilder(
+    column: $table.questionImageUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get questionAudioUrl => $composableBuilder(
+    column: $table.questionAudioUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get questionVideoUrl => $composableBuilder(
+    column: $table.questionVideoUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get optionsJson => $composableBuilder(
+    column: $table.optionsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localMediaFilenames => $composableBuilder(
+    column: $table.localMediaFilenames,
     builder: (column) => column,
   );
 }
@@ -5358,6 +5865,13 @@ class $$SoalOfflineTableTableTableManager
                 Value<int> nomorUrut = const Value.absent(),
                 Value<String?> levelId = const Value.absent(),
                 Value<String?> kategoriId = const Value.absent(),
+                Value<String> questionType = const Value.absent(),
+                Value<String?> instruction = const Value.absent(),
+                Value<String?> questionImageUrl = const Value.absent(),
+                Value<String?> questionAudioUrl = const Value.absent(),
+                Value<String?> questionVideoUrl = const Value.absent(),
+                Value<String?> optionsJson = const Value.absent(),
+                Value<String?> localMediaFilenames = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SoalOfflineTableCompanion(
                 id: id,
@@ -5371,6 +5885,13 @@ class $$SoalOfflineTableTableTableManager
                 nomorUrut: nomorUrut,
                 levelId: levelId,
                 kategoriId: kategoriId,
+                questionType: questionType,
+                instruction: instruction,
+                questionImageUrl: questionImageUrl,
+                questionAudioUrl: questionAudioUrl,
+                questionVideoUrl: questionVideoUrl,
+                optionsJson: optionsJson,
+                localMediaFilenames: localMediaFilenames,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5386,6 +5907,13 @@ class $$SoalOfflineTableTableTableManager
                 required int nomorUrut,
                 Value<String?> levelId = const Value.absent(),
                 Value<String?> kategoriId = const Value.absent(),
+                Value<String> questionType = const Value.absent(),
+                Value<String?> instruction = const Value.absent(),
+                Value<String?> questionImageUrl = const Value.absent(),
+                Value<String?> questionAudioUrl = const Value.absent(),
+                Value<String?> questionVideoUrl = const Value.absent(),
+                Value<String?> optionsJson = const Value.absent(),
+                Value<String?> localMediaFilenames = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SoalOfflineTableCompanion.insert(
                 id: id,
@@ -5399,6 +5927,13 @@ class $$SoalOfflineTableTableTableManager
                 nomorUrut: nomorUrut,
                 levelId: levelId,
                 kategoriId: kategoriId,
+                questionType: questionType,
+                instruction: instruction,
+                questionImageUrl: questionImageUrl,
+                questionAudioUrl: questionAudioUrl,
+                questionVideoUrl: questionVideoUrl,
+                optionsJson: optionsJson,
+                localMediaFilenames: localMediaFilenames,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

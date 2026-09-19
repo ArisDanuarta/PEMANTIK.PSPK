@@ -48,6 +48,7 @@ dependencies:
 
   # Utils
   uuid: ^4.6.0
+  crypto: ^3.0.6
   collection: ^1.19.1
   package_info_plus: ^10.2.1
   url_launcher: ^6.3.0

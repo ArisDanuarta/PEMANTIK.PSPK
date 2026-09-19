@@ -17,6 +17,13 @@ class SoalOfflineTable extends Table {
   IntColumn get nomorUrut => integer()();
   TextColumn get levelId => text().nullable()();
   TextColumn get kategoriId => text().nullable()();
+  TextColumn get questionType => text().withDefault(const Constant('multiple_choice'))();
+  TextColumn get instruction => text().nullable()();
+  TextColumn get questionImageUrl => text().nullable()();
+  TextColumn get questionAudioUrl => text().nullable()();
+  TextColumn get questionVideoUrl => text().nullable()();
+  TextColumn get optionsJson => text().nullable()();
+  TextColumn get localMediaFilenames => text().nullable()();
 
   @override
   Set<Column> get primaryKey => {id, sesiId};
