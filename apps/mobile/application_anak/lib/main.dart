@@ -53,8 +53,7 @@ class _PemantikAppState extends ConsumerState<PemantikApp> {
   void initState() {
     super.initState();
     _connectivitySub = Connectivity().onConnectivityChanged.listen((result) {
-      final wasOffline =
-          _lastStatus.every((r) => r == ConnectivityResult.none);
+      final wasOffline = _lastStatus.every((r) => r == ConnectivityResult.none);
       final isNowOnline = result.any((r) => r != ConnectivityResult.none);
 
       // FIX 2: Guard - hanya sync kalau sudah login
@@ -95,9 +94,7 @@ class _PemantikAppState extends ConsumerState<PemantikApp> {
           alignment: Alignment.center,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: ClipRect(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            child: ClipRect(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
@@ -141,8 +138,22 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
     }
 
     // 1. Cek pembaruan aplikasi
+    // PENTING: Cek konektivitas dan beri timeout agar tidak freeze saat offline.
     final updateService = ref.read(updateServiceProvider);
-    final update = await updateService.checkForUpdates();
+    AppReleaseInfo? update;
+    try {
+      final connectivityResult = await Connectivity().checkConnectivity();
+      final isOffline = connectivityResult.every((r) => r == ConnectivityResult.none);
+      if (!isOffline) {
+        update = await updateService
+            .checkForUpdates()
+            .timeout(const Duration(seconds: 3));
+      }
+    } catch (e) {
+      debugPrint('Check update skipped or failed: $e');
+      update = null;
+    }
+
     if (update != null) {
       if (!mounted) return;
       await updateService.showUpdateDialog(context, update);
@@ -152,14 +163,24 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
 
     // 2. Jika aman, lanjut cek auth
     String? token;
+    String? studentData;
     String? hasSeenOnboarding;
 
     try {
       // FIX: Tambahkan timeout agar jika platform channel Android nge-hang
       // (karena bug keystore/migration FlutterSecureStorage), aplikasi tidak ikut hang
       // selamanya di layar loading.
-      token = await secureStorage.read(key: 'auth_token').timeout(const Duration(seconds: 2));
-      hasSeenOnboarding = await secureStorage.read(key: 'has_seen_onboarding').timeout(const Duration(seconds: 1));
+      // FIX KEY: Gunakan SupabaseConfig.studentJwtKey ('student_jwt'), bukan 'auth_token'
+      // agar session check konsisten dengan auth_provider.dart yang menyimpan token.
+      token = await secureStorage
+          .read(key: SupabaseConfig.studentJwtKey)
+          .timeout(const Duration(seconds: 2));
+      studentData = await secureStorage
+          .read(key: 'student_data')
+          .timeout(const Duration(seconds: 1));
+      hasSeenOnboarding = await secureStorage
+          .read(key: 'has_seen_onboarding')
+          .timeout(const Duration(seconds: 1));
     } catch (e) {
       debugPrint('Error reading secure storage: $e');
       try {
@@ -170,14 +191,14 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
 
     if (!mounted) return;
 
-    if (token != null) {
+    if (token != null && studentData != null) {
       // Ada sesi aktif → beritahu parent sync boleh jalan, lalu ke Home
       widget.onAuthResolved(true);
       Navigator.of(context).pushReplacementNamed(AppRouter.home);
     } else {
       // Belum login → sync tidak boleh jalan
       widget.onAuthResolved(false);
-      
+
       // Jika belum pernah melihat onboarding, arahkan ke onboarding.
       if (hasSeenOnboarding != 'true') {
         Navigator.of(context).pushReplacementNamed(AppRouter.onboarding);
@@ -192,11 +213,7 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
     // Loading spinner sementara cek token di secure storage
     return const Scaffold(
       backgroundColor: Color(0xFFF5F5F5),
-      body: Center(
-        child: CircularProgressIndicator(
-          color: Color(0xFFFFD700),
-        ),
-      ),
+      body: Center(child: CircularProgressIndicator(color: Color(0xFFFFD700))),
     );
   }
 }

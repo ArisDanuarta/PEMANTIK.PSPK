@@ -43,14 +43,15 @@ class UpdateService {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentBuildNumber = int.tryParse(packageInfo.buildNumber) ?? 0;
 
-      // Ambil versi terbaru dari Supabase
+      // Ambil versi terbaru dari Supabase (timeout 3 detik agar tidak freeze saat offline)
       final response = await SupabaseConfig.client
           .from('app_releases')
           .select()
           .eq('is_active', true)
           .order('version_code', ascending: false)
           .limit(1)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 3));
 
       if (response == null) return null;
 
