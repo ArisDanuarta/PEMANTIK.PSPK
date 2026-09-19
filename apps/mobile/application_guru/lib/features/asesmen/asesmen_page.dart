@@ -467,7 +467,6 @@ class _AsesmenPageState extends ConsumerState<AsesmenPage> {
       ),
       child: Material(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
