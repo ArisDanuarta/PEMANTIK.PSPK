@@ -17,6 +17,15 @@ final offlineSiswaPinsProvider = FutureProvider.family<Map<String, String>, Stri
   final db = ref.watch(databaseProvider);
   // Pastikan semua data siswa offline menggunakan PIN standar '123456'
   await db.customUpdate("UPDATE siswa_offline SET pin = '123456' WHERE pin != '123456'");
+  
+  // Sinkronkan username asli dari siswaState jika sudah tersedia
+  final siswaState = ref.watch(siswaProvider);
+  for (var s in siswaState.semuaSiswa) {
+    if (s.kelasId == kelasId && s.username != null && s.username!.isNotEmpty && s.username != 'null') {
+      await db.customUpdate("UPDATE siswa_offline SET username = '${s.username}' WHERE id = '${s.id}' AND username != '${s.username}'");
+    }
+  }
+
   final rows = await (db.select(db.siswaOfflineTable)..where((s) => s.kelasId.equals(kelasId))).get();
   return {for (var r in rows) r.id: r.pin};
 });
@@ -218,7 +227,7 @@ class _KelasDetailSiswaPageState extends ConsumerState<KelasDetailSiswaPage> {
               ),
             ),
             Text(
-              '✓ Akun login offline untuk $offlineCount siswa telah tersedia di perangkat. Siswa login menggunakan NISN & PIN 123456.',
+              '✓ Akun login offline untuk $offlineCount siswa telah tersedia di perangkat. Siswa login menggunakan Username & PIN 123456.',
               style: const TextStyle(
                 fontSize: 12,
                 color: AppColors.sukses,
@@ -346,7 +355,7 @@ class _KelasDetailSiswaPageState extends ConsumerState<KelasDetailSiswaPage> {
                             children: [
                               Text(
                                 'Username: ${s.displayUsername}',
-                                style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w500),
+                                style: const TextStyle(fontSize: 12, color: AppColors.birNavy, fontWeight: FontWeight.bold),
                               ),
                               const SizedBox(width: 4),
                               GestureDetector(
@@ -359,10 +368,17 @@ class _KelasDetailSiswaPageState extends ConsumerState<KelasDetailSiswaPage> {
                                     ),
                                   );
                                 },
-                                child: const Icon(Icons.copy_rounded, size: 12, color: AppColors.textMuted),
+                                child: const Icon(Icons.copy_rounded, size: 13, color: AppColors.birNavy),
                               ),
                             ],
                           ),
+                          if (s.nisn.isNotEmpty && s.nisn != '-' && s.nisn != 'null') ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              'NISN: ${s.nisn}',
+                              style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                            ),
+                          ],
                           const SizedBox(height: 6),
                           // Badge PIN Offline
                           if (pin != null)

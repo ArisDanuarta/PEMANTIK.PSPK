@@ -217,12 +217,12 @@ class KelasNotifier extends _$KelasNotifier {
       await db.batch((batch) {
         for (var s in students) {
           final studentId = s['id'].toString();
-          final nisn = s['nisn']?.toString().trim();
           final uname = s['username']?.toString().trim();
-          final username = (nisn != null && nisn.isNotEmpty && nisn != 'null')
-              ? nisn
-              : ((uname != null && uname.isNotEmpty && uname != 'null')
-                  ? uname
+          final nisn = s['nisn']?.toString().trim();
+          final username = (uname != null && uname.isNotEmpty && uname != 'null')
+              ? uname
+              : ((nisn != null && nisn.isNotEmpty && nisn != 'null')
+                  ? nisn
                   : 'siswa_${studentId.length > 8 ? studentId.substring(0, 8) : studentId}');
 
           batch.insert(

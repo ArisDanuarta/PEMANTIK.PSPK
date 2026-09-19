@@ -24,8 +24,8 @@ class SiswaModel {
   });
 
   String get displayUsername {
-    if (nisn.isNotEmpty && nisn != '-' && nisn != 'null') return nisn;
     if (username != null && username!.isNotEmpty && username != 'null') return username!;
+    if (nisn.isNotEmpty && nisn != '-' && nisn != 'null') return nisn;
     return 'siswa_${id.length > 8 ? id.substring(0, 8) : id}';
   }
 }

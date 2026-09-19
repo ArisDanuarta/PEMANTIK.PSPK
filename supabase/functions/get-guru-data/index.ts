@@ -66,7 +66,7 @@ serve(async (req: Request) => {
 
       const { data: studentsData } = await adminClient
         .from('students')
-        .select('id, class_id')
+        .select('id, class_id, username, full_name, nisn')
         .in('class_id', classIds);
 
       const studentIds = (studentsData ?? []).map((s: any) => s.id);
@@ -92,7 +92,7 @@ serve(async (req: Request) => {
 
       const { data: studentsData } = await adminClient
         .from('students')
-        .select('id, nisn, full_name, class_id, gender, classes(name)')
+        .select('id, nisn, full_name, username, class_id, gender, classes(name)')
         .in('class_id', classIds)
         .order('full_name');
 
@@ -278,7 +278,7 @@ serve(async (req: Request) => {
       // 7. Ambil siswa dari kelas yang dipilih
       const { data: studentsData } = await adminClient
         .from('students')
-        .select('id, nisn, full_name, class_id, gender')
+        .select('id, nisn, full_name, username, class_id, gender')
         .in('class_id', selectedClassIds);
 
       const mainPhase = activeStages?.[0]?.phase ?? packagesList[0]?.phase ?? 'Asesmen';
