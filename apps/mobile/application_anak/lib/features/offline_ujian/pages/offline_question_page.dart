@@ -5,6 +5,8 @@ import '../../../core/offline/offline_api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import 'offline_result_page.dart';
+import '../widgets/offline_question_header.dart';
+import '../widgets/offline_image_choice_widget.dart';
 
 /// Halaman ujian offline — mengerjakan butir soal khusus untuk 1 Level tertentu.
 ///
@@ -440,6 +442,17 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
   }
 
   Widget _buildSoalView(OfflineSoal soal) {
+    // ── Tipe image_choice: pilih gambar (jawaban = URL gambar) ────────────────
+    if (soal.isImageChoice) {
+      return OfflineImageChoiceWidget(
+        soal: soal,
+        selectedUrl: _jawaban[soal.id],
+        onSelected: (url) => setState(() => _jawaban[soal.id] = url),
+      );
+    }
+
+    // ── Tipe multiple_choice, audio_question, video_question, dll. ────────────
+    // Menampilkan header media (instruksi + stimulus) + pilihan teks A/B/C/D
     final pilihan = _jawaban[soal.id];
     final opsi = [
       if (soal.opsiA.isNotEmpty) ('A', soal.opsiA),
@@ -453,6 +466,7 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // Header: instruksi + stimulus media + teks pertanyaan
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -466,12 +480,10 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
                 ),
               ],
             ),
-            child: Text(
-              soal.pertanyaan,
-              style: const TextStyle(fontSize: 17, height: 1.6, color: AppColors.birNavy, fontWeight: FontWeight.w500),
-            ),
+            child: OfflineQuestionHeader(soal: soal),
           ),
           const SizedBox(height: 20),
+          // Pilihan teks A/B/C/D
           ...opsi.map((o) {
             final (key, text) = o;
             final isSelected = pilihan == key;
