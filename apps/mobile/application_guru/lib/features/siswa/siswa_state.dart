@@ -1,6 +1,7 @@
 class SiswaModel {
   final String id;
   final String nisn;
+  final String? username;
   final String namaLengkap;
   final String kelasId;
   final String kelasNama;
@@ -12,6 +13,7 @@ class SiswaModel {
   const SiswaModel({
     required this.id,
     required this.nisn,
+    this.username,
     required this.namaLengkap,
     required this.kelasId,
     required this.kelasNama,
@@ -20,6 +22,12 @@ class SiswaModel {
     this.terakhirUjian,
     this.skorTerakhir,
   });
+
+  String get displayUsername {
+    if (nisn.isNotEmpty && nisn != '-' && nisn != 'null') return nisn;
+    if (username != null && username!.isNotEmpty && username != 'null') return username!;
+    return 'siswa_${id.length > 8 ? id.substring(0, 8) : id}';
+  }
 }
 
 class SiswaState {

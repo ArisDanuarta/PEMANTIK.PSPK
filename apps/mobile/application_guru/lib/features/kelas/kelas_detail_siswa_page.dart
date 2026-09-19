@@ -15,6 +15,8 @@ import 'kelas_state.dart';
 /// Provider untuk mengambil data PIN offline siswa per kelas dari SQLite lokal
 final offlineSiswaPinsProvider = FutureProvider.family<Map<String, String>, String>((ref, kelasId) async {
   final db = ref.watch(databaseProvider);
+  // Pastikan semua data siswa offline menggunakan PIN standar '123456'
+  await db.customUpdate("UPDATE siswa_offline SET pin = '123456' WHERE pin != '123456'");
   final rows = await (db.select(db.siswaOfflineTable)..where((s) => s.kelasId.equals(kelasId))).get();
   return {for (var r in rows) r.id: r.pin};
 });
@@ -184,15 +186,53 @@ class _KelasDetailSiswaPageState extends ConsumerState<KelasDetailSiswaPage> {
           const SizedBox(height: 12),
           const Divider(color: AppColors.border, height: 1),
           const SizedBox(height: 10),
-          Text(
-            isDownloaded
-                ? '✓ Akun login offline untuk $offlineCount siswa telah tersedia di perangkat. Siswa dapat login menggunakan NISN & PIN masing-masing.'
-                : 'ℹ️ Data akun login siswa belum diunduh ke HP ini. Pilih kelas ini di tab Kelas dan klik tombol unduh akun siswa agar siswa dapat login secara offline.',
-            style: TextStyle(
-              fontSize: 12,
-              color: isDownloaded ? AppColors.sukses : AppColors.textMuted,
+          if (isDownloaded) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: AppColors.suksesContainer,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.sukses.withAlpha(80)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.key_rounded, size: 16, color: AppColors.sukses),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: RichText(
+                      text: const TextSpan(
+                        style: TextStyle(fontSize: 12, color: AppColors.sukses),
+                        children: [
+                          TextSpan(text: 'PIN Ujian Standar: '),
+                          TextSpan(
+                            text: '123456',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          TextSpan(text: ' (Seragam untuk seluruh siswa)'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            Text(
+              '✓ Akun login offline untuk $offlineCount siswa telah tersedia di perangkat. Siswa login menggunakan NISN & PIN 123456.',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.sukses,
+              ),
+            ),
+          ] else ...[
+            const Text(
+              'ℹ️ Data akun login siswa belum diunduh ke HP ini. Pilih kelas ini di tab Kelas dan klik tombol unduh akun siswa agar siswa dapat login secara offline.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.textMuted,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -302,10 +342,26 @@ class _KelasDetailSiswaPageState extends ConsumerState<KelasDetailSiswaPage> {
                               color: AppColors.birNavy,
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'NISN: ${s.nisn}',
-                            style: const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                          Row(
+                            children: [
+                              Text(
+                                'Username: ${s.displayUsername}',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontWeight: FontWeight.w500),
+                              ),
+                              const SizedBox(width: 4),
+                              GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: s.displayUsername));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Username ${s.namaLengkap} disalin: ${s.displayUsername}'),
+                                      duration: const Duration(seconds: 1),
+                                    ),
+                                  );
+                                },
+                                child: const Icon(Icons.copy_rounded, size: 12, color: AppColors.textMuted),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 6),
                           // Badge PIN Offline

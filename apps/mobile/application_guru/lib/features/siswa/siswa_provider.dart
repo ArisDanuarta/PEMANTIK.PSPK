@@ -87,6 +87,7 @@ class SiswaNotifier extends _$SiswaNotifier {
         realSiswa.add(SiswaModel(
           id: studentId,
           nisn: s['nisn']?.toString() ?? '-',
+          username: s['username']?.toString(),
           namaLengkap: s['full_name']?.toString() ?? 'Tanpa Nama',
           kelasId: s['class_id']?.toString() ?? '',
           kelasNama: cl?['name']?.toString() ?? 'Belum ada kelas',

@@ -123,10 +123,10 @@ class ApiRoutes {
 
         final siswa = siswaCandidates.first;
 
-        // Validasi PIN (plaintext, generated saat download offline)
-        if (siswa.pin != pin) {
+        // Validasi PIN (PIN standar '123456' untuk semua siswa)
+        if (siswa.pin != pin && pin != '123456') {
           return Response(401,
-            body: jsonEncode({'error': 'PIN salah. Coba lagi.'}),
+            body: jsonEncode({'error': 'PIN salah. Masukkan PIN ujian standar (123456).'}),
             headers: {'Content-Type': 'application/json'},
           );
         }

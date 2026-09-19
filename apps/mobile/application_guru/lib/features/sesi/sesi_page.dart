@@ -887,7 +887,7 @@ class _SesiPageState extends ConsumerState<SesiPage> {
                       SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Rincian siswa & PIN dapat dilihat di tab Kelas. Rincian level & soal di tab Asesmen.',
+                          'Rincian siswa & PIN (standar: 123456) dapat dilihat di tab Kelas. Rincian level & soal di tab Asesmen.',
                           style: TextStyle(fontSize: 11, color: AppColors.birNavy),
                         ),
                       ),

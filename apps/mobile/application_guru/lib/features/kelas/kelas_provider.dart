@@ -1,5 +1,4 @@
 import 'dart:developer';
-import 'dart:math' as math;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:drift/drift.dart' as drift;
 import 'package:uuid/uuid.dart';
@@ -212,16 +211,19 @@ class KelasNotifier extends _$KelasNotifier {
         sesiId = aktifSesi.id;
       }
 
-      // Ambil PIN yang sudah ada jika siswa sebelumnya sudah pernah diunduh
-      final existingStudents = await (db.select(db.siswaOfflineTable)..where((s) => s.sesiId.equals(sesiId))).get();
-      final existingPins = {for (var s in existingStudents) s.id: s.pin};
-
       // Simpan Siswa ke SQLite lokal untuk login offline
-      final rng = math.Random();
+      // PIN diseragamkan menjadi '123456' untuk semua anak agar memudahkan proses ujian
+      const defaultPin = '123456';
       await db.batch((batch) {
         for (var s in students) {
           final studentId = s['id'].toString();
-          final pin = existingPins[studentId] ?? (rng.nextInt(900000) + 100000).toString();
+          final nisn = s['nisn']?.toString().trim();
+          final uname = s['username']?.toString().trim();
+          final username = (nisn != null && nisn.isNotEmpty && nisn != 'null')
+              ? nisn
+              : ((uname != null && uname.isNotEmpty && uname != 'null')
+                  ? uname
+                  : 'siswa_${studentId.length > 8 ? studentId.substring(0, 8) : studentId}');
 
           batch.insert(
             db.siswaOfflineTable,
@@ -229,14 +231,17 @@ class KelasNotifier extends _$KelasNotifier {
               id: studentId,
               sesiId: sesiId,
               namaLengkap: s['full_name']?.toString() ?? 'Tanpa Nama',
-              username: s['nisn']?.toString() ?? 'siswa_${studentId.substring(0, 8)}',
-              pin: pin,
+              username: username,
+              pin: defaultPin,
               kelasId: s['class_id'].toString(),
             ),
             mode: drift.InsertMode.insertOrReplace,
           );
         }
       });
+
+      // Update seluruh data siswa offline yang ada ke PIN '123456'
+      await db.customUpdate("UPDATE siswa_offline SET pin = '$defaultPin' WHERE pin != '$defaultPin'");
 
       // Update downloadedClassIds di state
       final newDownloaded = Set<String>.from(state.downloadedClassIds);

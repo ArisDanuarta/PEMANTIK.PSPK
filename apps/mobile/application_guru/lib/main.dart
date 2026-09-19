@@ -134,7 +134,7 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
     String? sessionStr;
     try {
       sessionStr = await readSecure(StorageKeys.teacherSession)
-          .timeout(const Duration(seconds: 3));
+          .timeout(const Duration(seconds: 10));
     } catch (e) {
       debugPrint('Error reading secure storage: $e');
       sessionStr = null;
