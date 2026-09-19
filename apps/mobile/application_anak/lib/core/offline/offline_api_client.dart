@@ -2,7 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:http/http.dart' as http;
 
-/// Model butir soal dari server guru
+/// Model butir soal dari server guru.
+///
+/// Mendukung seluruh tipe soal yang ada di Supabase:
+/// - `multiple_choice`  : opsiA–opsiD berisi teks jawaban pilihan.
+/// - `image_choice`     : [options] berisi `List<{url, label}>` pilihan gambar.
+/// - `audio_question`   : [questionAudioUrl] berisi URL audio stimulus.
+/// - `video_question`   : [questionVideoUrl] berisi URL video stimulus.
+/// - `drag_drop`        : [options] berisi struktur pasangan item yang akan diseret.
+///
+/// URL media ([questionImageUrl], [questionAudioUrl], [questionVideoUrl], dan
+/// URL di dalam [options]) sudah di-rewrite oleh server guru ke URL server
+/// lokal (http://\<ip-guru\>:8080/api/media/\<filename\>) sehingga HP siswa
+/// dapat mengaksesnya tanpa internet, hanya melalui WiFi lokal.
 class OfflineSoal {
   final String id;
   final String pertanyaan;
@@ -13,6 +25,35 @@ class OfflineSoal {
   final int nomorUrut;
   final String? kategoriId;
   final String? levelId;
+
+  // ─── Media & Tipe Soal (baru, dari Tahap 2 Multimedia Offline) ────────────
+
+  /// Tipe soal: `multiple_choice`, `image_choice`, `audio_question`,
+  /// `video_question`, `drag_drop`, `voice_recording`.
+  final String questionType;
+
+  /// Instruksi soal (opsional) — ditampilkan sebagai teks keterangan di atas soal.
+  final String? instruction;
+
+  /// URL gambar stimulus soal (sudah di-rewrite ke URL server lokal guru).
+  final String? questionImageUrl;
+
+  /// URL audio stimulus soal (sudah di-rewrite ke URL server lokal guru).
+  final String? questionAudioUrl;
+
+  /// URL video stimulus soal (sudah di-rewrite ke URL server lokal guru).
+  final String? questionVideoUrl;
+
+  /// Opsi jawaban dalam format JSON mentah — strukturnya bergantung pada [questionType]:
+  /// - `multiple_choice`  : `List<String>` → ['Jawaban A', 'Jawaban B', ...]
+  /// - `image_choice`     : `List<Map>`    → [{url: '...', label: '...'},...]
+  /// - `drag_drop`        : `Map`          → {items: [...], pairs: [...]}
+  /// - tipe lain          : null atau struktur variatif
+  final dynamic options;
+
+  /// Field lama — dipertahankan untuk kompatibilitas mundur.
+  /// Untuk soal baru, gunakan [questionAudioUrl] dan [questionVideoUrl].
+  @Deprecated('Gunakan questionImageUrl, questionAudioUrl, atau questionVideoUrl.')
   final String? mediaUrl;
 
   const OfflineSoal({
@@ -25,24 +66,77 @@ class OfflineSoal {
     required this.nomorUrut,
     this.kategoriId,
     this.levelId,
+    this.questionType = 'multiple_choice',
+    this.instruction,
+    this.questionImageUrl,
+    this.questionAudioUrl,
+    this.questionVideoUrl,
+    this.options,
+    // ignore: deprecated_member_use_from_same_package
     this.mediaUrl,
   });
 
   factory OfflineSoal.fromJson(Map<String, dynamic> json) {
     return OfflineSoal(
-      id:         json['id']?.toString() ?? '',
-      pertanyaan: json['pertanyaan']?.toString() ?? '',
-      opsiA:      json['opsiA']?.toString() ?? '',
-      opsiB:      json['opsiB']?.toString() ?? '',
-      opsiC:      json['opsiC']?.toString() ?? '',
-      opsiD:      json['opsiD']?.toString() ?? '',
-      nomorUrut:  (json['nomorUrut'] as num?)?.toInt() ?? 0,
-      kategoriId: json['kategoriId']?.toString(),
-      levelId:    json['levelId']?.toString(),
-      mediaUrl:   json['mediaUrl']?.toString(),
+      id:          json['id']?.toString() ?? '',
+      pertanyaan:  json['pertanyaan']?.toString() ?? '',
+      opsiA:       json['opsiA']?.toString() ?? '',
+      opsiB:       json['opsiB']?.toString() ?? '',
+      opsiC:       json['opsiC']?.toString() ?? '',
+      opsiD:       json['opsiD']?.toString() ?? '',
+      nomorUrut:   (json['nomorUrut'] as num?)?.toInt() ?? 0,
+      kategoriId:  json['kategoriId']?.toString(),
+      levelId:     json['levelId']?.toString(),
+      // Field media & tipe baru
+      questionType:     json['questionType']?.toString() ?? 'multiple_choice',
+      instruction:      json['instruction']?.toString(),
+      questionImageUrl: json['questionImageUrl']?.toString(),
+      questionAudioUrl: json['questionAudioUrl']?.toString(),
+      questionVideoUrl: json['questionVideoUrl']?.toString(),
+      options:          json['options'],
+      // Field lama (kompatibilitas mundur)
+      // ignore: deprecated_member_use_from_same_package
+      mediaUrl:    json['mediaUrl']?.toString(),
     );
   }
+
+  /// Apakah soal ini memiliki gambar stimulus.
+  bool get hasImage => questionImageUrl != null && questionImageUrl!.isNotEmpty;
+
+  /// Apakah soal ini memiliki audio stimulus.
+  bool get hasAudio => questionAudioUrl != null && questionAudioUrl!.isNotEmpty;
+
+  /// Apakah soal ini memiliki video stimulus.
+  bool get hasVideo => questionVideoUrl != null && questionVideoUrl!.isNotEmpty;
+
+  /// Apakah soal ini memiliki instruksi teks.
+  bool get hasInstruction => instruction != null && instruction!.isNotEmpty;
+
+  /// Apakah soal ini bertipe pilihan gambar.
+  bool get isImageChoice => questionType == 'image_choice';
+
+  /// Apakah soal ini bertipe pilihan teks biasa.
+  bool get isMultipleChoice => questionType == 'multiple_choice';
+
+  /// Parsing pilihan gambar untuk tipe `image_choice`.
+  /// Mengembalikan list `{url, label}` map, atau list kosong jika bukan image_choice.
+  List<Map<String, String>> get imageChoices {
+    if (!isImageChoice || options == null) return [];
+    try {
+      final raw = options is List ? options as List : [];
+      return raw
+          .whereType<Map>()
+          .map((m) => {
+                'url': m['url']?.toString() ?? m['imageUrl']?.toString() ?? '',
+                'label': m['label']?.toString() ?? m['text']?.toString() ?? '',
+              })
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
 }
+
 
 /// Model status sesi dari server guru
 class OfflineSesiStatus {
