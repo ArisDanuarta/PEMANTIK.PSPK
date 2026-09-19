@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/offline/offline_api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import 'offline_question_page.dart';
 
 /// Halaman Roadmap / Pilihan Level untuk satu paket asesmen offline.
 /// Siswa memilih level (Level 0 - N) yang terbuka secara berurutan.
@@ -58,9 +59,29 @@ class _OfflineLevelsPageState extends State<OfflineLevelsPage> {
     }
   }
 
+  Future<void> _startLevel(OfflineLevelInfo level) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => OfflineQuestionPage(
+          serverUrl: widget.serverUrl,
+          siswaId: widget.siswaId,
+          namaLengkap: widget.namaLengkap,
+          sesiId: widget.sesiId,
+          faseUjian: widget.faseUjian,
+          schoolId: widget.schoolId,
+          validUntil: widget.validUntil,
+          package: widget.package,
+          level: level,
+        ),
+      ),
+    );
+    _fetchProgress();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final levels = widget.package.levels;
+    final levels = [...widget.package.levels]
+      ..sort((a, b) => a.levelNumber.compareTo(b.levelNumber));
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -131,7 +152,9 @@ class _OfflineLevelsPageState extends State<OfflineLevelsPage> {
                         final isPassed = _progress?.isLevelPassed(level.id) ?? false;
                         final score = _progress?.getScore(level.id);
 
-                        // Level 0 selalu terbuka; Level N terbuka jika level N-1 sudah selesai/lulus
+                        // Sequential locking:
+                        // Level 0 (pertama) selalu terbuka.
+                        // Level N terbuka jika level N-1 sudah lulus/selesai.
                         bool isUnlocked = index == 0;
                         if (index > 0) {
                           final prevLevel = levels[index - 1];
@@ -154,6 +177,21 @@ class _OfflineLevelsPageState extends State<OfflineLevelsPage> {
                           ),
                           color: isUnlocked ? Colors.white : const Color(0xFFF3F4F6),
                           child: ListTile(
+                            onTap: isUnlocked
+                                ? () => _startLevel(level)
+                                : () {
+                                    final prevLevel = levels[index - 1];
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Level ${level.levelNumber} masih terkunci. Selesaikan dan lulus Level ${prevLevel.levelNumber} terlebih dahulu!',
+                                          style: const TextStyle(fontWeight: FontWeight.bold),
+                                        ),
+                                        backgroundColor: AppColors.jingga,
+                                        duration: const Duration(seconds: 3),
+                                      ),
+                                    );
+                                  },
                             contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                             leading: CircleAvatar(
                               radius: 22,
@@ -205,15 +243,7 @@ class _OfflineLevelsPageState extends State<OfflineLevelsPage> {
                             ),
                             trailing: isUnlocked
                                 ? ElevatedButton(
-                                    onPressed: () {
-                                      // Akan dihubungkan ke pengerjaan soal level di Tahap 4
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Membuka Level ${level.levelNumber}...'),
-                                          duration: const Duration(seconds: 1),
-                                        ),
-                                      );
-                                    },
+                                    onPressed: () => _startLevel(level),
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: isPassed ? AppColors.birNavy : AppColors.kuningEmas,
                                       foregroundColor: isPassed ? Colors.white : AppColors.birNavyGelap,

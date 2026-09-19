@@ -2,25 +2,29 @@ import 'dart:async';
 import 'dart:developer';
 import 'package:flutter/material.dart';
 import '../../../core/offline/offline_api_client.dart';
-import '../../../core/offline/offline_server_config.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_text_styles.dart';
 import 'offline_result_page.dart';
 
-/// Halaman ujian offline — menampilkan soal-soal dari server guru.
+/// Halaman ujian offline — mengerjakan butir soal khusus untuk 1 Level tertentu.
 ///
 /// Fitur:
-/// - Ambil soal via HTTP dari server guru
+/// - Ambil soal per level via HTTP dari server guru
 /// - Navigasi soal (prev/next) + indikator progress
 /// - Countdown sisa waktu fase (dari validUntil)
-/// - Auto-submit + warning 5 menit sebelum berakhir
-/// - Poll status sesi setiap 60 detik (auto-keluar jika sesi ditutup guru)
+/// - Auto-submit jika waktu berakhir
+/// - Poll status sesi setiap 60 detik (auto-submit jika sesi ditutup guru)
+/// - Kirim jawaban ke endpoint POST /api/submit-level untuk dinilai secara otomatis
 class OfflineQuestionPage extends StatefulWidget {
   final String serverUrl;
   final String siswaId;
   final String namaLengkap;
   final String sesiId;
   final String faseUjian;
+  final String? schoolId;
   final DateTime? validUntil;
+  final OfflinePackage package;
+  final OfflineLevelInfo level;
 
   const OfflineQuestionPage({
     super.key,
@@ -29,7 +33,10 @@ class OfflineQuestionPage extends StatefulWidget {
     required this.namaLengkap,
     required this.sesiId,
     required this.faseUjian,
+    this.schoolId,
     this.validUntil,
+    required this.package,
+    required this.level,
   });
 
   @override
@@ -41,15 +48,16 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
   final PageController _pageCtrl = PageController();
 
   List<OfflineSoal> _soal = [];
-  final Map<String, String> _jawaban = {}; // soalId → pilihan
+  final Map<String, String> _jawaban = {}; // soalId → pilihan (A/B/C/D)
   int _currentIndex = 0;
 
   bool _isLoading   = true;
   bool _isSubmitting = false;
   bool _hasSubmitted = false;
   String? _error;
+  DateTime? _startTime;
 
-  // Countdown
+  // Countdown & Polling
   Timer? _countdownTimer;
   Timer? _pollTimer;
   int _sisaDetik    = 0;
@@ -59,6 +67,7 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
   @override
   void initState() {
     super.initState();
+    _startTime = DateTime.now();
     _client = OfflineApiClient(serverUrl: widget.serverUrl);
     _fetchSoal();
     _startCountdown();
@@ -73,11 +82,15 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
     super.dispose();
   }
 
-  // ─── Data ───────────────────────────────────────────────────────────────
+  // ─── Data Soal ────────────────────────────────────────────────────────────
 
   Future<void> _fetchSoal() async {
     try {
-      final soalList = await _client.getSoal();
+      final soalList = await _client.getSoal(
+        packageId: widget.package.id,
+        levelId: widget.level.id,
+        levelNumber: widget.level.levelNumber,
+      );
       if (!mounted) return;
       setState(() {
         _soal      = soalList;
@@ -100,32 +113,29 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       _forceClose('Waktu ujian telah berakhir.');
       return;
     }
-
+    _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) { t.cancel(); return; }
-      setState(() => _sisaDetik--);
-
-      // Warning 5 menit
-      if (_sisaDetik == 300 && !_warned5Min) {
-        _warned5Min = true;
-        _showWarning('⚠️ Sisa 5 menit! Segera selesaikan jawaban.');
-      }
-
-      // Warning 1 menit
-      if (_sisaDetik == 60 && !_warned1Min) {
-        _warned1Min = true;
-        _showWarning('🚨 Sisa 1 menit! Jawaban akan otomatis dikumpulkan.');
-      }
-
-      // Auto submit
-      if (_sisaDetik <= 0) {
-        t.cancel();
-        _submitJawaban(forced: true);
-      }
+      if (!mounted || _hasSubmitted) { t.cancel(); return; }
+      setState(() {
+        _sisaDetik--;
+        if (_sisaDetik <= 300 && !_warned5Min) {
+          _warned5Min = true;
+          _showWarning('Waktu ujian tersisa 5 menit!');
+        }
+        if (_sisaDetik <= 60 && !_warned1Min) {
+          _warned1Min = true;
+          _showWarning('Waktu ujian tersisa 1 menit! Segera kumpulkan.');
+        }
+        if (_sisaDetik <= 0) {
+          t.cancel();
+          _forceClose('Waktu ujian telah berakhir.');
+        }
+      });
     });
   }
 
   void _startStatusPoll() {
+    _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 60), (t) async {
       if (!mounted || _hasSubmitted) { t.cancel(); return; }
       try {
@@ -134,9 +144,7 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
           t.cancel();
           _forceClose('Sesi ujian telah ditutup oleh guru.');
         }
-      } catch (_) {
-        // Ignore poll error — jaringan bisa tidak stabil sesaat
-      }
+      } catch (_) {}
     });
   }
 
@@ -154,12 +162,12 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
 
   void _forceClose(String msg) {
     if (!mounted || _hasSubmitted) return;
-    _submitJawaban(forced: true, forceMsg: msg);
+    _submitLevel(forced: true, forceMsg: msg);
   }
 
-  // ─── Submit ──────────────────────────────────────────────────────────────
+  // ─── Submit Level ─────────────────────────────────────────────────────────
 
-  Future<void> _submitJawaban({bool forced = false, String? forceMsg}) async {
+  Future<void> _submitLevel({bool forced = false, String? forceMsg}) async {
     if (_isSubmitting || _hasSubmitted) return;
     setState(() => _isSubmitting = true);
 
@@ -167,28 +175,48 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       _countdownTimer?.cancel();
       _pollTimer?.cancel();
 
-      await _client.submitJawaban(
-        siswaId: widget.siswaId,
-        sesiId:  widget.sesiId,
-        jawaban: _jawaban,
+      final timeSpentSec = _startTime != null
+          ? DateTime.now().difference(_startTime!).inSeconds
+          : 0;
+
+      // Siapkan butir jawaban untuk endpoint submit-level
+      final answersList = _jawaban.entries.map((e) => {
+        'questionId': e.key,
+        'selectedOption': e.value,
+        'timeSpentSec': 0,
+      }).toList();
+
+      final submitResult = await _client.submitLevel(
+        studentId: widget.siswaId,
+        sessionId: widget.sesiId,
+        categoryId: widget.package.id,
+        levelId: widget.level.id,
+        levelNumber: widget.level.levelNumber,
+        answers: answersList,
+        timeSpentSec: timeSpentSec,
+        schoolId: widget.schoolId,
+        phase: widget.faseUjian,
       );
 
       _hasSubmitted = true;
-
-      // Hapus data login offline — sesi selesai
-      await OfflineServerConfig.clearLoginData();
 
       if (!mounted) return;
 
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => OfflineResultPage(
-            namaLengkap:   widget.namaLengkap,
-            faseUjian:     widget.faseUjian,
-            totalSoal:     _soal.length,
-            jumlahDijawab: _jawaban.length,
-            isForced:      forced,
-            forceMessage:  forceMsg,
+            result: submitResult,
+            package: widget.package,
+            currentLevel: widget.level,
+            serverUrl: widget.serverUrl,
+            siswaId: widget.siswaId,
+            namaLengkap: widget.namaLengkap,
+            sesiId: widget.sesiId,
+            faseUjian: widget.faseUjian,
+            schoolId: widget.schoolId,
+            validUntil: widget.validUntil,
+            isForced: forced,
+            forceMessage: forceMsg,
           ),
         ),
       );
@@ -196,28 +224,83 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       if (mounted) {
         setState(() => _isSubmitting = false);
         _showWarning('Gagal kirim jawaban: ${e.message}');
-        // Restart timer jika tidak forced
         if (!forced) _startCountdown();
       }
     } catch (e) {
       log('[OfflineQuestion] submit error: $e');
-      if (mounted) setState(() => _isSubmitting = false);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+        _showWarning('Terjadi kesalahan: $e');
+        if (!forced) _startCountdown();
+      }
     }
+  }
+
+  String _formatCountdown(int detik) {
+    if (detik <= 0) return '00:00';
+    final m = (detik ~/ 60).toString().padLeft(2, '0');
+    final s = (detik % 60).toString().padLeft(2, '0');
+    return '$m:$s';
+  }
+
+  Future<bool> _onWillPop() async {
+    if (_hasSubmitted) return true;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Keluar dari Level?'),
+        content: Text(
+          'Jawaban kamu pada Level ${widget.level.levelNumber} belum dikumpulkan. Kamu bisa melanjutkan pengerjaan nanti.',
+          style: AppTextStyles.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Lanjutkan Ujian'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.merahMarun,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    return confirm == true;
   }
 
   // ─── Build ───────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        final shouldPop = await _onWillPop();
+        if (shouldPop && context.mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     if (_isLoading) {
-      return const Scaffold(
-        body: Center(
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: const Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               CircularProgressIndicator(color: AppColors.birNavy),
               SizedBox(height: 16),
-              Text('Mengambil soal dari server guru...'),
+              Text('Mengambil butir soal level...'),
             ],
           ),
         ),
@@ -226,7 +309,12 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
 
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Ujian Offline'), backgroundColor: AppColors.birNavy, foregroundColor: Colors.white),
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: Text('${widget.package.nama} - Level ${widget.level.levelNumber}'),
+          backgroundColor: AppColors.birNavy,
+          foregroundColor: Colors.white,
+        ),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -251,15 +339,33 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
 
     if (_soal.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Ujian Offline'), backgroundColor: AppColors.birNavy, foregroundColor: Colors.white),
-        body: const Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.quiz_outlined, size: 64, color: AppColors.textMuted),
-              SizedBox(height: 16),
-              Text('Belum ada soal tersedia.', style: TextStyle(color: AppColors.textMuted)),
-            ],
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: Text('${widget.package.nama} - Level ${widget.level.levelNumber}'),
+          backgroundColor: AppColors.birNavy,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.quiz_outlined, size: 64, color: AppColors.textMuted),
+                const SizedBox(height: 16),
+                Text(
+                  'Belum ada soal pada Level ${widget.level.levelNumber}.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.birNavy),
+                  child: const Text('Kembali', style: TextStyle(color: Colors.white)),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -272,11 +378,13 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       appBar: AppBar(
         backgroundColor: AppColors.birNavy,
         foregroundColor: Colors.white,
-        automaticallyImplyLeading: false,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.faseUjian, style: const TextStyle(fontSize: 13, color: Colors.white70)),
+            Text(
+              '${widget.package.nama} • Level ${widget.level.levelNumber}',
+              style: const TextStyle(fontSize: 13, color: Colors.white70),
+            ),
             Text(
               'Soal ${_currentIndex + 1} dari ${_soal.length}',
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
@@ -284,7 +392,6 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
           ],
         ),
         actions: [
-          // Countdown timer
           if (widget.validUntil != null)
             Container(
               margin: const EdgeInsets.only(right: 12),
@@ -301,7 +408,10 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
                 children: [
                   const Icon(Icons.timer, size: 14, color: Colors.white),
                   const SizedBox(width: 4),
-                  Text(_formatCountdown(_sisaDetik), style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
+                  Text(
+                    _formatCountdown(_sisaDetik),
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
                 ],
               ),
             ),
@@ -309,15 +419,12 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       ),
       body: Column(
         children: [
-          // Progress bar
           LinearProgressIndicator(
             value: (_currentIndex + 1) / _soal.length,
             backgroundColor: AppColors.birNavyMuda,
             valueColor: const AlwaysStoppedAnimation(AppColors.kuningEmas),
             minHeight: 4,
           ),
-
-          // Soal Content
           Expanded(
             child: PageView.builder(
               controller: _pageCtrl,
@@ -326,8 +433,6 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
               itemBuilder: (_, i) => _buildSoalView(_soal[i]),
             ),
           ),
-
-          // Bottom Nav
           _buildBottomNav(soal),
         ],
       ),
@@ -348,13 +453,18 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Pertanyaan
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [BoxShadow(color: Colors.black.withAlpha(10), blurRadius: 8, offset: const Offset(0, 2))],
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withAlpha(10),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Text(
               soal.pertanyaan,
@@ -362,8 +472,6 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
             ),
           ),
           const SizedBox(height: 20),
-
-          // Pilihan jawaban
           ...opsi.map((o) {
             final (key, text) = o;
             final isSelected = pilihan == key;
@@ -428,19 +536,29 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
 
   Widget _buildBottomNav(OfflineSoal soal) {
     final answered = _jawaban.length;
+    final isLast = _currentIndex == _soal.length - 1;
+
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [BoxShadow(color: Colors.black.withAlpha(15), blurRadius: 12, offset: const Offset(0, -3))],
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(15),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Progress indicator
           Row(
             children: [
-              Text('$answered/${_soal.length} dijawab', style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+              Text(
+                '$answered/${_soal.length} dijawab',
+                style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
               const Spacer(),
               if (_jawaban.containsKey(soal.id))
                 const Row(
@@ -451,63 +569,59 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
                   ],
                 )
               else
-                const Text('Belum dijawab', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                const Row(
+                  children: [
+                    Icon(Icons.radio_button_unchecked, color: AppColors.textMuted, size: 16),
+                    SizedBox(width: 4),
+                    Text('Belum dijawab', style: TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                  ],
+                ),
             ],
           ),
           const SizedBox(height: 12),
-
           Row(
             children: [
-              // Tombol Prev
               if (_currentIndex > 0)
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      setState(() => _currentIndex--);
-                      _pageCtrl.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
-                    },
-                    icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Text('Sebelumnya'),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    _pageCtrl.previousPage(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
+                    setState(() => _currentIndex--);
+                  },
+                  icon: const Icon(Icons.arrow_back),
+                  label: const Text('Sebelumnya'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.birNavy,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
                 ),
-              if (_currentIndex > 0) const SizedBox(width: 12),
-
-              // Tombol Next atau Submit
-              Expanded(
-                flex: 2,
-                child: _currentIndex < _soal.length - 1
-                    ? ElevatedButton.icon(
-                        onPressed: () {
-                          setState(() => _currentIndex++);
-                          _pageCtrl.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
-                        },
-                        icon: const Icon(Icons.arrow_forward, size: 18),
-                        label: const Text('Selanjutnya'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.birNavy,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      )
-                    : ElevatedButton.icon(
-                        onPressed: _isSubmitting ? null : _showSubmitConfirmation,
-                        icon: _isSubmitting
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                            : const Icon(Icons.send, size: 18),
-                        label: Text(_isSubmitting ? 'Mengirim...' : 'Kumpulkan Jawaban'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.kuningEmas,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-              ),
+              const Spacer(),
+              if (!isLast)
+                ElevatedButton.icon(
+                  onPressed: () {
+                    _pageCtrl.nextPage(duration: const Duration(milliseconds: 250), curve: Curves.easeInOut);
+                    setState(() => _currentIndex++);
+                  },
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('Selanjutnya'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.birNavy,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: _isSubmitting ? null : _confirmSubmit,
+                  icon: _isSubmitting
+                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.send_rounded),
+                  label: Text(_isSubmitting ? 'Mengirim...' : 'Kumpulkan Level'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.sukses,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  ),
+                ),
             ],
           ),
         ],
@@ -515,58 +629,44 @@ class _OfflineQuestionPageState extends State<OfflineQuestionPage> {
     );
   }
 
-  void _showSubmitConfirmation() {
-    final belumDijawab = _soal.length - _jawaban.length;
+  void _confirmSubmit() {
+    final unanswered = _soal.length - _jawaban.length;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Kumpulkan Jawaban?'),
+        title: Text('Kumpulkan Level ${widget.level.levelNumber}?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${_jawaban.length} dari ${_soal.length} soal sudah dijawab.'),
-            if (belumDijawab > 0) ...[
+            Text('Kamu telah menjawab ${_jawaban.length} dari ${_soal.length} soal.'),
+            if (unanswered > 0) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.kuningEmas.withAlpha(30),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.warning_amber, color: AppColors.kuningEmas, size: 18),
-                    const SizedBox(width: 8),
-                    Text('$belumDijawab soal belum dijawab.', style: const TextStyle(fontSize: 13)),
-                  ],
-                ),
+              Text(
+                'Perhatian: Masih ada $unanswered soal yang belum kamu jawab!',
+                style: const TextStyle(color: AppColors.merahMarun, fontWeight: FontWeight.bold),
               ),
             ],
-            const SizedBox(height: 8),
-            const Text('Setelah dikumpulkan, jawaban tidak bisa diubah lagi.', style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            const SizedBox(height: 12),
+            const Text('Jawaban akan dikirim ke server guru untuk dinilai.'),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Periksa Kembali'),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
-              _submitJawaban();
+              _submitLevel();
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.birNavy, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.sukses, foregroundColor: Colors.white),
             child: const Text('Ya, Kumpulkan'),
           ),
         ],
       ),
     );
-  }
-
-  String _formatCountdown(int detik) {
-    if (detik <= 0) return '00:00';
-    final m = detik ~/ 60;
-    final s = detik % 60;
-    return '${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
   }
 }
