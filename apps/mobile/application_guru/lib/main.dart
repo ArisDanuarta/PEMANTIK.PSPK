@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +7,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/supabase/supabase_client.dart';
@@ -135,10 +137,34 @@ class _AppEntryState extends ConsumerState<_AppEntry> {
           .timeout(const Duration(seconds: 3));
     } catch (e) {
       debugPrint('Error reading secure storage: $e');
-      try {
-        await deleteAllSecure().timeout(const Duration(seconds: 1));
-      } catch (_) {}
       sessionStr = null;
+    }
+
+    // Jika belum ada di secure storage, cek apakah Supabase Auth memiliki sesi aktif
+    if (sessionStr == null) {
+      try {
+        final supaSession = Supabase.instance.client.auth.currentSession;
+        if (supaSession != null) {
+          final userMeta = supaSession.user.userMetadata ?? {};
+          final teacherMap = {
+            'id': supaSession.user.id,
+            'full_name': userMeta['full_name'] ?? supaSession.user.email ?? '',
+            'email': supaSession.user.email ?? '',
+            'role': userMeta['role'] ?? 'teacher',
+          };
+          final combined = jsonEncode({
+            'access_token': supaSession.accessToken,
+            'refresh_token': supaSession.refreshToken,
+            'expires_at': DateTime.now().millisecondsSinceEpoch + 3600 * 1000,
+            'teacher': teacherMap,
+          });
+          await writeSecure(StorageKeys.teacherSession, combined);
+          SupabaseConfig.setToken(supaSession.accessToken);
+          sessionStr = combined;
+        }
+      } catch (e) {
+        debugPrint('Error restoring Supabase session: $e');
+      }
     }
 
     if (!mounted) return;
