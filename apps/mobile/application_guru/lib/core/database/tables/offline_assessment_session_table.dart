@@ -25,6 +25,7 @@ class OfflineAssessmentSessionTable extends Table {
   IntColumn get attemptNumber => integer().withDefault(const Constant(1))();
   BoolColumn get isVoid => boolean().withDefault(const Constant(false))();
   IntColumn get cheatStrikes => integer().withDefault(const Constant(0))();
+  BoolColumn get isPassed => boolean().withDefault(const Constant(false))();
 
   DateTimeColumn get startedAt => dateTime()();
   DateTimeColumn get completedAt => dateTime()();

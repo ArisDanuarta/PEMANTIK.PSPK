@@ -3013,6 +3013,21 @@ class $OfflineAssessmentSessionTableTable extends OfflineAssessmentSessionTable
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _isPassedMeta = const VerificationMeta(
+    'isPassed',
+  );
+  @override
+  late final GeneratedColumn<bool> isPassed = GeneratedColumn<bool>(
+    'is_passed',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_passed" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _startedAtMeta = const VerificationMeta(
     'startedAt',
   );
@@ -3090,6 +3105,7 @@ class $OfflineAssessmentSessionTableTable extends OfflineAssessmentSessionTable
     attemptNumber,
     isVoid,
     cheatStrikes,
+    isPassed,
     startedAt,
     completedAt,
     syncStatus,
@@ -3219,6 +3235,12 @@ class $OfflineAssessmentSessionTableTable extends OfflineAssessmentSessionTable
         ),
       );
     }
+    if (data.containsKey('is_passed')) {
+      context.handle(
+        _isPassedMeta,
+        isPassed.isAcceptableOrUnknown(data['is_passed']!, _isPassedMeta),
+      );
+    }
     if (data.containsKey('started_at')) {
       context.handle(
         _startedAtMeta,
@@ -3328,6 +3350,10 @@ class $OfflineAssessmentSessionTableTable extends OfflineAssessmentSessionTable
         DriftSqlType.int,
         data['${effectivePrefix}cheat_strikes'],
       )!,
+      isPassed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_passed'],
+      )!,
       startedAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}started_at'],
@@ -3374,6 +3400,7 @@ class OfflineAssessmentSessionTableData extends DataClass
   final int attemptNumber;
   final bool isVoid;
   final int cheatStrikes;
+  final bool isPassed;
   final DateTime startedAt;
   final DateTime completedAt;
   final String syncStatus;
@@ -3395,6 +3422,7 @@ class OfflineAssessmentSessionTableData extends DataClass
     required this.attemptNumber,
     required this.isVoid,
     required this.cheatStrikes,
+    required this.isPassed,
     required this.startedAt,
     required this.completedAt,
     required this.syncStatus,
@@ -3423,6 +3451,7 @@ class OfflineAssessmentSessionTableData extends DataClass
     map['attempt_number'] = Variable<int>(attemptNumber);
     map['is_void'] = Variable<bool>(isVoid);
     map['cheat_strikes'] = Variable<int>(cheatStrikes);
+    map['is_passed'] = Variable<bool>(isPassed);
     map['started_at'] = Variable<DateTime>(startedAt);
     map['completed_at'] = Variable<DateTime>(completedAt);
     map['sync_status'] = Variable<String>(syncStatus);
@@ -3454,6 +3483,7 @@ class OfflineAssessmentSessionTableData extends DataClass
       attemptNumber: Value(attemptNumber),
       isVoid: Value(isVoid),
       cheatStrikes: Value(cheatStrikes),
+      isPassed: Value(isPassed),
       startedAt: Value(startedAt),
       completedAt: Value(completedAt),
       syncStatus: Value(syncStatus),
@@ -3485,6 +3515,7 @@ class OfflineAssessmentSessionTableData extends DataClass
       attemptNumber: serializer.fromJson<int>(json['attemptNumber']),
       isVoid: serializer.fromJson<bool>(json['isVoid']),
       cheatStrikes: serializer.fromJson<int>(json['cheatStrikes']),
+      isPassed: serializer.fromJson<bool>(json['isPassed']),
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       completedAt: serializer.fromJson<DateTime>(json['completedAt']),
       syncStatus: serializer.fromJson<String>(json['syncStatus']),
@@ -3511,6 +3542,7 @@ class OfflineAssessmentSessionTableData extends DataClass
       'attemptNumber': serializer.toJson<int>(attemptNumber),
       'isVoid': serializer.toJson<bool>(isVoid),
       'cheatStrikes': serializer.toJson<int>(cheatStrikes),
+      'isPassed': serializer.toJson<bool>(isPassed),
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'completedAt': serializer.toJson<DateTime>(completedAt),
       'syncStatus': serializer.toJson<String>(syncStatus),
@@ -3535,6 +3567,7 @@ class OfflineAssessmentSessionTableData extends DataClass
     int? attemptNumber,
     bool? isVoid,
     int? cheatStrikes,
+    bool? isPassed,
     DateTime? startedAt,
     DateTime? completedAt,
     String? syncStatus,
@@ -3558,6 +3591,7 @@ class OfflineAssessmentSessionTableData extends DataClass
     attemptNumber: attemptNumber ?? this.attemptNumber,
     isVoid: isVoid ?? this.isVoid,
     cheatStrikes: cheatStrikes ?? this.cheatStrikes,
+    isPassed: isPassed ?? this.isPassed,
     startedAt: startedAt ?? this.startedAt,
     completedAt: completedAt ?? this.completedAt,
     syncStatus: syncStatus ?? this.syncStatus,
@@ -3593,6 +3627,7 @@ class OfflineAssessmentSessionTableData extends DataClass
       cheatStrikes: data.cheatStrikes.present
           ? data.cheatStrikes.value
           : this.cheatStrikes,
+      isPassed: data.isPassed.present ? data.isPassed.value : this.isPassed,
       startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
       completedAt: data.completedAt.present
           ? data.completedAt.value
@@ -3623,6 +3658,7 @@ class OfflineAssessmentSessionTableData extends DataClass
           ..write('attemptNumber: $attemptNumber, ')
           ..write('isVoid: $isVoid, ')
           ..write('cheatStrikes: $cheatStrikes, ')
+          ..write('isPassed: $isPassed, ')
           ..write('startedAt: $startedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('syncStatus: $syncStatus, ')
@@ -3633,7 +3669,7 @@ class OfflineAssessmentSessionTableData extends DataClass
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     id,
     sesiId,
     studentId,
@@ -3649,12 +3685,13 @@ class OfflineAssessmentSessionTableData extends DataClass
     attemptNumber,
     isVoid,
     cheatStrikes,
+    isPassed,
     startedAt,
     completedAt,
     syncStatus,
     isSynced,
     syncedAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3674,6 +3711,7 @@ class OfflineAssessmentSessionTableData extends DataClass
           other.attemptNumber == this.attemptNumber &&
           other.isVoid == this.isVoid &&
           other.cheatStrikes == this.cheatStrikes &&
+          other.isPassed == this.isPassed &&
           other.startedAt == this.startedAt &&
           other.completedAt == this.completedAt &&
           other.syncStatus == this.syncStatus &&
@@ -3698,6 +3736,7 @@ class OfflineAssessmentSessionTableCompanion
   final Value<int> attemptNumber;
   final Value<bool> isVoid;
   final Value<int> cheatStrikes;
+  final Value<bool> isPassed;
   final Value<DateTime> startedAt;
   final Value<DateTime> completedAt;
   final Value<String> syncStatus;
@@ -3720,6 +3759,7 @@ class OfflineAssessmentSessionTableCompanion
     this.attemptNumber = const Value.absent(),
     this.isVoid = const Value.absent(),
     this.cheatStrikes = const Value.absent(),
+    this.isPassed = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.completedAt = const Value.absent(),
     this.syncStatus = const Value.absent(),
@@ -3743,6 +3783,7 @@ class OfflineAssessmentSessionTableCompanion
     this.attemptNumber = const Value.absent(),
     this.isVoid = const Value.absent(),
     this.cheatStrikes = const Value.absent(),
+    this.isPassed = const Value.absent(),
     required DateTime startedAt,
     required DateTime completedAt,
     this.syncStatus = const Value.absent(),
@@ -3773,6 +3814,7 @@ class OfflineAssessmentSessionTableCompanion
     Expression<int>? attemptNumber,
     Expression<bool>? isVoid,
     Expression<int>? cheatStrikes,
+    Expression<bool>? isPassed,
     Expression<DateTime>? startedAt,
     Expression<DateTime>? completedAt,
     Expression<String>? syncStatus,
@@ -3796,6 +3838,7 @@ class OfflineAssessmentSessionTableCompanion
       if (attemptNumber != null) 'attempt_number': attemptNumber,
       if (isVoid != null) 'is_void': isVoid,
       if (cheatStrikes != null) 'cheat_strikes': cheatStrikes,
+      if (isPassed != null) 'is_passed': isPassed,
       if (startedAt != null) 'started_at': startedAt,
       if (completedAt != null) 'completed_at': completedAt,
       if (syncStatus != null) 'sync_status': syncStatus,
@@ -3821,6 +3864,7 @@ class OfflineAssessmentSessionTableCompanion
     Value<int>? attemptNumber,
     Value<bool>? isVoid,
     Value<int>? cheatStrikes,
+    Value<bool>? isPassed,
     Value<DateTime>? startedAt,
     Value<DateTime>? completedAt,
     Value<String>? syncStatus,
@@ -3844,6 +3888,7 @@ class OfflineAssessmentSessionTableCompanion
       attemptNumber: attemptNumber ?? this.attemptNumber,
       isVoid: isVoid ?? this.isVoid,
       cheatStrikes: cheatStrikes ?? this.cheatStrikes,
+      isPassed: isPassed ?? this.isPassed,
       startedAt: startedAt ?? this.startedAt,
       completedAt: completedAt ?? this.completedAt,
       syncStatus: syncStatus ?? this.syncStatus,
@@ -3901,6 +3946,9 @@ class OfflineAssessmentSessionTableCompanion
     if (cheatStrikes.present) {
       map['cheat_strikes'] = Variable<int>(cheatStrikes.value);
     }
+    if (isPassed.present) {
+      map['is_passed'] = Variable<bool>(isPassed.value);
+    }
     if (startedAt.present) {
       map['started_at'] = Variable<DateTime>(startedAt.value);
     }
@@ -3940,6 +3988,7 @@ class OfflineAssessmentSessionTableCompanion
           ..write('attemptNumber: $attemptNumber, ')
           ..write('isVoid: $isVoid, ')
           ..write('cheatStrikes: $cheatStrikes, ')
+          ..write('isPassed: $isPassed, ')
           ..write('startedAt: $startedAt, ')
           ..write('completedAt: $completedAt, ')
           ..write('syncStatus: $syncStatus, ')
@@ -6183,6 +6232,7 @@ typedef $$OfflineAssessmentSessionTableTableCreateCompanionBuilder =
       Value<int> attemptNumber,
       Value<bool> isVoid,
       Value<int> cheatStrikes,
+      Value<bool> isPassed,
       required DateTime startedAt,
       required DateTime completedAt,
       Value<String> syncStatus,
@@ -6207,6 +6257,7 @@ typedef $$OfflineAssessmentSessionTableTableUpdateCompanionBuilder =
       Value<int> attemptNumber,
       Value<bool> isVoid,
       Value<int> cheatStrikes,
+      Value<bool> isPassed,
       Value<DateTime> startedAt,
       Value<DateTime> completedAt,
       Value<String> syncStatus,
@@ -6296,6 +6347,11 @@ class $$OfflineAssessmentSessionTableTableFilterComposer
 
   ColumnFilters<int> get cheatStrikes => $composableBuilder(
     column: $table.cheatStrikes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPassed => $composableBuilder(
+    column: $table.isPassed,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6409,6 +6465,11 @@ class $$OfflineAssessmentSessionTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isPassed => $composableBuilder(
+    column: $table.isPassed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get startedAt => $composableBuilder(
     column: $table.startedAt,
     builder: (column) => ColumnOrderings(column),
@@ -6499,6 +6560,9 @@ class $$OfflineAssessmentSessionTableTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get isPassed =>
+      $composableBuilder(column: $table.isPassed, builder: (column) => column);
+
   GeneratedColumn<DateTime> get startedAt =>
       $composableBuilder(column: $table.startedAt, builder: (column) => column);
 
@@ -6580,6 +6644,7 @@ class $$OfflineAssessmentSessionTableTableTableManager
                 Value<int> attemptNumber = const Value.absent(),
                 Value<bool> isVoid = const Value.absent(),
                 Value<int> cheatStrikes = const Value.absent(),
+                Value<bool> isPassed = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime> completedAt = const Value.absent(),
                 Value<String> syncStatus = const Value.absent(),
@@ -6602,6 +6667,7 @@ class $$OfflineAssessmentSessionTableTableTableManager
                 attemptNumber: attemptNumber,
                 isVoid: isVoid,
                 cheatStrikes: cheatStrikes,
+                isPassed: isPassed,
                 startedAt: startedAt,
                 completedAt: completedAt,
                 syncStatus: syncStatus,
@@ -6626,6 +6692,7 @@ class $$OfflineAssessmentSessionTableTableTableManager
                 Value<int> attemptNumber = const Value.absent(),
                 Value<bool> isVoid = const Value.absent(),
                 Value<int> cheatStrikes = const Value.absent(),
+                Value<bool> isPassed = const Value.absent(),
                 required DateTime startedAt,
                 required DateTime completedAt,
                 Value<String> syncStatus = const Value.absent(),
@@ -6648,6 +6715,7 @@ class $$OfflineAssessmentSessionTableTableTableManager
                 attemptNumber: attemptNumber,
                 isVoid: isVoid,
                 cheatStrikes: cheatStrikes,
+                isPassed: isPassed,
                 startedAt: startedAt,
                 completedAt: completedAt,
                 syncStatus: syncStatus,

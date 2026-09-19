@@ -13,6 +13,7 @@ import '../../core/theme/app_text_styles.dart';
 import '../../shared/widgets/section_header.dart';
 import '../../core/database/app_database.dart';
 import 'services/fase_monitor_service.dart';
+import 'services/offline_sync_service.dart';
 
 import 'aktif_sesi_provider.dart';
 import 'sesi_stats_provider.dart';
@@ -36,6 +37,131 @@ class SesiPage extends ConsumerStatefulWidget {
 
 class _SesiPageState extends ConsumerState<SesiPage> {
   bool _isLoading = false;
+  bool _isSyncing = false;
+
+  Future<void> _handleSyncCloud() async {
+    final syncService = ref.read(offlineSyncServiceProvider);
+    final unsyncedCount = await syncService.getUnsyncedCount();
+
+    if (!mounted) return;
+
+    if (unsyncedCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Semua hasil asesmen offline sudah tersinkron ke cloud.'),
+          backgroundColor: AppColors.sukses,
+        ),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.cloud_upload_outlined, color: AppColors.birNavy),
+            SizedBox(width: 8),
+            Text('Sinkronkan ke Cloud'),
+          ],
+        ),
+        content: Text(
+          'Ditemukan $unsyncedCount sesi asesmen offline yang belum disinkronkan ke Supabase.\n\nPastikan perangkat Anda terhubung ke internet sebelum melanjutkan.',
+          style: AppTextStyles.bodyMedium,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.birNavy,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            ),
+            child: const Text('Mulai Sinkron'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _isSyncing = true);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+            ),
+            SizedBox(width: 12),
+            Text('Sedang menyinkronkan data ke Supabase...'),
+          ],
+        ),
+        duration: Duration(seconds: 30),
+      ),
+    );
+
+    try {
+      final res = await syncService.syncAllToCloud();
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
+      if (res.success) {
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: const Row(
+              children: [
+                Icon(Icons.check_circle, color: AppColors.sukses),
+                SizedBox(width: 8),
+                Text('Sinkronisasi Berhasil'),
+              ],
+            ),
+            content: Text(
+              'Berhasil menyinkronkan ${res.syncedSessions} sesi asesmen dan ${res.syncedAnswers} butir jawaban ke Supabase Cloud!',
+              style: AppTextStyles.bodyMedium,
+            ),
+            actions: [
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx),
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.sukses, foregroundColor: Colors.white),
+                child: const Text('Selesai'),
+              ),
+            ],
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal sinkron: ${res.errorMessage ?? "Koneksi terputus"}'),
+            backgroundColor: AppColors.merahMarun,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Terjadi kesalahan: $e'),
+          backgroundColor: AppColors.merahMarun,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSyncing = false);
+    }
+  }
 
   Future<void> _toggleServer(bool isActive) async {
     setState(() => _isLoading = true);
@@ -139,6 +265,17 @@ class _SesiPageState extends ConsumerState<SesiPage> {
         foregroundColor: Colors.white,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: _isSyncing
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                : const Icon(Icons.cloud_sync_outlined),
+            tooltip: 'Sinkronkan Hasil ke Cloud',
+            onPressed: _isSyncing ? null : _handleSyncCloud,
+          ),
           if (isServerAktif)
             Padding(
               padding: const EdgeInsets.only(right: 16),
@@ -206,9 +343,14 @@ class _SesiPageState extends ConsumerState<SesiPage> {
                 
                 if (isServerAktif) _buildLiveMonitor(sesi) else _buildServerOffMessage(),
                 
+                const SizedBox(height: 28),
+
+                // 5. Card Sinkronisasi Cloud Supabase
+                _buildCloudSyncCard(),
+
                 const SizedBox(height: 36),
                 
-                // 5. Tombol tutup sesi manual
+                // 6. Tombol tutup sesi manual
                 _buildDangerZone(sesi),
                 const SizedBox(height: 24),
               ],
@@ -237,6 +379,24 @@ class _SesiPageState extends ConsumerState<SesiPage> {
               'Silakan unduh data offline dari menu Kelas terlebih dahulu.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: _isSyncing ? null : _handleSyncCloud,
+              icon: _isSyncing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.birNavy),
+                    )
+                  : const Icon(Icons.cloud_upload_outlined),
+              label: Text(_isSyncing ? 'Menyinkronkan...' : 'Sinkronkan Data Offline ke Cloud'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.birNavy,
+                side: const BorderSide(color: AppColors.birNavy),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
             ),
           ],
         ),
@@ -1105,6 +1265,79 @@ class _SesiPageState extends ConsumerState<SesiPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildCloudSyncCard() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.primary.withAlpha(50)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withAlpha(8),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withAlpha(20),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.cloud_upload_outlined, color: AppColors.birNavy, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Sinkronisasi Hasil ke Cloud',
+                      style: AppTextStyles.bodyMedium.copyWith(fontWeight: FontWeight.bold, color: AppColors.birNavy),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Kirim data asesmen offline siswa ke database pusat (Supabase) saat terhubung internet.',
+                      style: AppTextStyles.bodySmall.copyWith(color: AppColors.textMuted),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _isSyncing ? null : _handleSyncCloud,
+              icon: _isSyncing
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.birNavy),
+                    )
+                  : const Icon(Icons.sync, size: 18),
+              label: Text(_isSyncing ? 'Sedang Menyinkronkan...' : 'Sinkronkan Sekarang ke Cloud'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.birNavy,
+                side: const BorderSide(color: AppColors.birNavy),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
