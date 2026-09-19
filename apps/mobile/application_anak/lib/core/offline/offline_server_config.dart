@@ -6,6 +6,7 @@ const _kSiswaId  = 'offline_siswa_id';
 const _kNama     = 'offline_nama';
 const _kSesiId   = 'offline_sesi_id';
 const _kFase     = 'offline_fase';
+const _kSchoolId = 'offline_school_id';
 
 /// Menyimpan & membaca konfigurasi koneksi ke server guru via SecureStorage.
 ///
@@ -25,11 +26,15 @@ class OfflineServerConfig {
     required String namaLengkap,
     required String sesiId,
     required String faseUjian,
+    String? schoolId,
   }) async {
     await _storage.write(key: _kSiswaId, value: siswaId);
     await _storage.write(key: _kNama,    value: namaLengkap);
     await _storage.write(key: _kSesiId,  value: sesiId);
     await _storage.write(key: _kFase,    value: faseUjian);
+    if (schoolId != null && schoolId.isNotEmpty) {
+      await _storage.write(key: _kSchoolId, value: schoolId);
+    }
   }
 
   // ─── Baca ────────────────────────────────────────────────────────────────
@@ -39,6 +44,7 @@ class OfflineServerConfig {
   static Future<String?> getNama()        => _storage.read(key: _kNama);
   static Future<String?> getSesiId()      => _storage.read(key: _kSesiId);
   static Future<String?> getFaseUjian()   => _storage.read(key: _kFase);
+  static Future<String?> getSchoolId()    => _storage.read(key: _kSchoolId);
 
   /// Apakah siswa sudah login ke server guru?
   static Future<bool> isLoggedInOffline() async {
@@ -61,6 +67,7 @@ class OfflineServerConfig {
     await _storage.delete(key: _kNama);
     await _storage.delete(key: _kSesiId);
     await _storage.delete(key: _kFase);
+    await _storage.delete(key: _kSchoolId);
   }
 
   /// Hapus semua data offline termasuk server URL (sesi benar-benar selesai).
@@ -70,5 +77,6 @@ class OfflineServerConfig {
     await _storage.delete(key: _kNama);
     await _storage.delete(key: _kSesiId);
     await _storage.delete(key: _kFase);
+    await _storage.delete(key: _kSchoolId);
   }
 }

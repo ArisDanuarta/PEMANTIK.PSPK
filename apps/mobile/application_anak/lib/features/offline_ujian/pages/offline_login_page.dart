@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/offline/offline_api_client.dart';
 import '../../../core/offline/offline_server_config.dart';
 import '../../../core/theme/app_colors.dart';
-import 'offline_question_page.dart';
+import 'offline_dashboard_page.dart';
 
 /// Halaman login offline — siswa masukkan username (NISN) dan PIN
 /// yang sudah disiapkan guru saat download data.
@@ -51,27 +51,31 @@ class _OfflineLoginPageState extends State<OfflineLoginPage> {
         pin: _pinCtrl.text.trim(),
       );
 
+      final schoolId = result['schoolId']?.toString();
+
       // Simpan data login ke secure storage
       await OfflineServerConfig.saveLoginData(
         siswaId:     result['siswaId']?.toString() ?? '',
         namaLengkap: result['namaLengkap']?.toString() ?? '',
         sesiId:      result['sesiId']?.toString() ?? widget.sesiId,
         faseUjian:   result['faseUjian']?.toString() ?? widget.faseUjian,
+        schoolId:    schoolId,
       );
 
       log('[OfflineLogin] Login berhasil: ${result['namaLengkap']}');
 
       if (!mounted) return;
 
-      // Navigasi ke halaman soal, hapus history agar tidak bisa back ke login
+      // Navigasi ke Dashboard Offline Siswa
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (_) => OfflineQuestionPage(
+          builder: (_) => OfflineDashboardPage(
             serverUrl:   widget.serverUrl,
             siswaId:     result['siswaId']?.toString() ?? '',
             namaLengkap: result['namaLengkap']?.toString() ?? '',
             sesiId:      result['sesiId']?.toString() ?? widget.sesiId,
             faseUjian:   result['faseUjian']?.toString() ?? widget.faseUjian,
+            schoolId:    schoolId,
             validUntil:  widget.validUntil,
           ),
         ),

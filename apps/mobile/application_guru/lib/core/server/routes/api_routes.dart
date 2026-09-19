@@ -232,6 +232,7 @@ class ApiRoutes {
           'levelId': s.levelId,
           'currentLevelId': s.currentLevelId,
           'score': s.score,
+          'isPassed': s.isPassed,
           'timeSpentSec': s.timeSpentSec,
           'status': s.status,
           'completedAt': s.completedAt.toIso8601String(),
