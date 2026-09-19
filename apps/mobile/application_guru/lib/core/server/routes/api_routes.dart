@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:drift/drift.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:shelf/shelf.dart';
 import 'package:shelf_router/shelf_router.dart';
 import 'package:uuid/uuid.dart';
@@ -18,10 +21,65 @@ import '../../database/app_database.dart';
 ///   5. GET  /api/student-progress → ambil daftar level yang sudah diselesaikan siswa
 ///   6. GET  /api/questions?package_id=...&level_id=... → ambil butir soal level
 ///   7. POST /api/submit-level → kirim jawaban level, dinilai & disimpan 1:1 skema Supabase
+///   8. GET  `/api/media/<filename>` → sajikan file media lokal (gambar/video/audio) ke HP siswa
 class ApiRoutes {
   final AppDatabase db;
 
   ApiRoutes(this.db);
+
+  static const Map<String, String> _mimeTypes = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.webp': 'image/webp',
+    '.svg': 'image/svg+xml',
+    '.mp4': 'video/mp4',
+    '.mov': 'video/quicktime',
+    '.webm': 'video/webm',
+    '.avi': 'video/x-msvideo',
+    '.mp3': 'audio/mpeg',
+    '.wav': 'audio/wav',
+    '.m4a': 'audio/mp4',
+    '.ogg': 'audio/ogg',
+    '.aac': 'audio/aac',
+  };
+
+  /// Megganti URL Supabase dengan URL server lokal guru.
+  String _rewriteUrl(String? remoteUrl, Map<String, String> urlToFilename, String baseUrl) {
+    if (remoteUrl == null || remoteUrl.isEmpty) return '';
+    final filename = urlToFilename[remoteUrl];
+    if (filename != null) {
+      return '$baseUrl/api/media/$filename';
+    }
+    return remoteUrl;
+  }
+
+  /// Mendapatkan base URL guru dari request Host header.
+  String _getBaseUrl(Request request) {
+    final host = request.headers['host'] ?? 'localhost:8080';
+    return 'http://$host';
+  }
+
+  /// Secara rekursif mengganti URL Supabase di dalam options JSON
+  /// (untuk tipe soal image_choice, drag_drop, dsb.) ke URL server lokal guru.
+  dynamic _rewriteOptionsUrls(dynamic obj, Map<String, String> urlToFilename, String baseUrl) {
+    if (obj == null) return obj;
+    if (obj is String) {
+      if (obj.startsWith('http://') || obj.startsWith('https://')) {
+        final filename = urlToFilename[obj];
+        return filename != null ? '$baseUrl/api/media/$filename' : obj;
+      }
+      return obj;
+    }
+    if (obj is List) {
+      return obj.map((item) => _rewriteOptionsUrls(item, urlToFilename, baseUrl)).toList();
+    }
+    if (obj is Map) {
+      return obj.map((k, v) => MapEntry(k, _rewriteOptionsUrls(v, urlToFilename, baseUrl)));
+    }
+    return obj;
+  }
 
   Router get router {
     final router = Router();
@@ -279,6 +337,9 @@ class ApiRoutes {
     });
 
     // ─── 7. Daftar soal dalam sesi aktif (dengan filter level & paket) ───────
+    // Mengembalikan seluruh atribut media & tipe soal, dengan URL rewrite
+    // dari Supabase Storage ke server lokal guru (/api/media/<filename>)
+    // sehingga HP siswa yang tanpa internet dapat mengakses media via WiFi.
     router.get('/api/questions', (Request request) async {
       try {
         final sesi = await db.getAktifSesi();
@@ -296,10 +357,10 @@ class ApiRoutes {
           final levelNum = int.tryParse(levelNumberStr);
           if (levelNum != null) {
             final packages = await db.getPaketBySesi(sesi.id);
-            for (final p in packages) {
-              if (packageId == null || p.id == packageId) {
+            for (final pkg in packages) {
+              if (packageId == null || pkg.id == packageId) {
                 try {
-                  final lvls = jsonDecode(p.levelsJson) as List<dynamic>;
+                  final lvls = jsonDecode(pkg.levelsJson) as List<dynamic>;
                   for (final l in lvls) {
                     final lMap = l as Map<String, dynamic>;
                     if ((lMap['level_number'] as num?)?.toInt() == levelNum) {
@@ -328,23 +389,101 @@ class ApiRoutes {
         query.orderBy([(q) => OrderingTerm(expression: q.nomorUrut, mode: OrderingMode.asc)]);
 
         final questions = await query.get();
+        final baseUrl = _getBaseUrl(request);
 
-        final List<Map<String, dynamic>> result = questions.map((q) => {
-          'id': q.id,
-          'pertanyaan': q.pertanyaan,
-          'opsiA': q.opsiA,
-          'opsiB': q.opsiB,
-          'opsiC': q.opsiC,
-          'opsiD': q.opsiD,
-          'nomorUrut': q.nomorUrut,
-          'sesiId': q.sesiId,
-          'levelId': q.levelId,
-          'kategoriId': q.kategoriId,
-          // jawabanBenar TIDAK dikirim ke klien!
-        }).toList();
+        final List<Map<String, dynamic>> result = [];
+        for (final q in questions) {
+          // Parse mapping URL Supabase → nama file lokal
+          Map<String, String> urlToFilename = {};
+          if (q.localMediaFilenames != null && q.localMediaFilenames!.isNotEmpty) {
+            try {
+              final decoded = jsonDecode(q.localMediaFilenames!) as Map<String, dynamic>;
+              urlToFilename = decoded.map((k, v) => MapEntry(k, v.toString()));
+            } catch (_) {}
+          }
+
+          // Rewrite URL media dari Supabase ke URL server lokal guru
+          final imgUrl = _rewriteUrl(q.questionImageUrl, urlToFilename, baseUrl);
+          final audioUrl = _rewriteUrl(q.questionAudioUrl, urlToFilename, baseUrl);
+          final videoUrl = _rewriteUrl(q.questionVideoUrl, urlToFilename, baseUrl);
+
+          // Rewrite URL di dalam options JSON (untuk image_choice dll.)
+          dynamic parsedOptions;
+          if (q.optionsJson != null && q.optionsJson!.isNotEmpty) {
+            try {
+              parsedOptions = jsonDecode(q.optionsJson!);
+              parsedOptions = _rewriteOptionsUrls(parsedOptions, urlToFilename, baseUrl);
+            } catch (_) {
+              parsedOptions = q.optionsJson;
+            }
+          }
+
+          result.add({
+            'id': q.id,
+            'pertanyaan': q.pertanyaan,
+            'opsiA': q.opsiA,
+            'opsiB': q.opsiB,
+            'opsiC': q.opsiC,
+            'opsiD': q.opsiD,
+            'nomorUrut': q.nomorUrut,
+            'sesiId': q.sesiId,
+            'levelId': q.levelId,
+            'kategoriId': q.kategoriId,
+            'questionType': q.questionType,
+            'instruction': q.instruction,
+            'questionImageUrl': imgUrl.isEmpty ? null : imgUrl,
+            'questionAudioUrl': audioUrl.isEmpty ? null : audioUrl,
+            'questionVideoUrl': videoUrl.isEmpty ? null : videoUrl,
+            'options': parsedOptions,
+            // jawabanBenar TIDAK dikirim ke klien!
+          });
+        }
 
         return Response.ok(jsonEncode({'data': result}),
             headers: {'Content-Type': 'application/json'});
+      } catch (e) {
+        return Response.internalServerError(
+          body: jsonEncode({'error': e.toString()}),
+          headers: {'Content-Type': 'application/json'},
+        );
+      }
+    });
+
+    // ─── 7b. Sajikan file media fisik lokal (gambar/video/audio) ke HP siswa ─
+    router.get('/api/media/<filename>', (Request request, String filename) async {
+      try {
+        // Sanitasi nama file: hanya izinkan karakter aman, cegah path traversal
+        final safeFilename = p.basename(filename);
+        if (safeFilename != filename || safeFilename.contains('..')) {
+          return Response.forbidden(
+            jsonEncode({'error': 'Nama file tidak valid.'}),
+            headers: {'Content-Type': 'application/json'},
+          );
+        }
+
+        final docsDir = await getApplicationDocumentsDirectory();
+        final file = File(p.join(docsDir.path, 'offline_media', safeFilename));
+
+        if (!await file.exists()) {
+          return Response.notFound(
+            jsonEncode({'error': 'File tidak ditemukan: $safeFilename'}),
+            headers: {'Content-Type': 'application/json'},
+          );
+        }
+
+        final ext = p.extension(safeFilename).toLowerCase();
+        final mimeType = _mimeTypes[ext] ?? 'application/octet-stream';
+        final fileSize = await file.length();
+
+        return Response.ok(
+          file.openRead(),
+          headers: {
+            'Content-Type': mimeType,
+            'Content-Length': fileSize.toString(),
+            'Cache-Control': 'public, max-age=86400',
+            'Accept-Ranges': 'bytes',
+          },
+        );
       } catch (e) {
         return Response.internalServerError(
           body: jsonEncode({'error': e.toString()}),
