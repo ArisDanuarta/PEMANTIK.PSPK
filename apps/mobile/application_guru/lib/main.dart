@@ -4,16 +4,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import 'core/theme/app_theme.dart';
 import 'core/supabase/supabase_client.dart';
 import 'core/router/app_router.dart';
 import 'core/storage/secure_storage.dart';
+import 'core/database/app_database.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: '.env');
   await SupabaseConfig.initialize();
+
+  // ✅ FIX UTAMA: Setup SQLite temp directory untuk Android.
+  //
+  // Tanpa sqlite3.tempDirectory, SQLite menggunakan /tmp sebagai temp directory
+  // yang TIDAK bisa diakses oleh Android app. Query yang butuh temp space
+  // (JOIN query, ORDER BY pada dataset besar, subquery, dll) akan
+  // CRASH dengan native exception (Signal 3 / SIGQUIT).
+  //
+  // Ini adalah root cause sebenarnya dari semua crash yang terjadi di sesi ujian
+  // — khususnya _buildLiveMonitor yang menjalankan LEFT JOIN query.
+  final tempDir = await getTemporaryDirectory();
+  sqlite3.tempDirectory = tempDir.path;
+
+  // ⚠️ Resolve path SQLite di main isolate sebelum runApp().
+  // getApplicationDocumentsDirectory() menggunakan MethodChannel yang hanya
+  // tersedia di main isolate.
+  await initDatabasePath();
 
   // Global error handler
   FlutterError.onError = (details) {

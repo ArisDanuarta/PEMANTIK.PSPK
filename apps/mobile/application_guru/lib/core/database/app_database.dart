@@ -12,6 +12,11 @@ import 'tables/submission_table.dart';
 
 part 'app_database.g.dart';
 
+// ⚠️ Path di-resolve di main isolate sebelum DB dibuka.
+// JANGAN panggil getApplicationDocumentsDirectory() dari dalam LazyDatabase callback
+// karena callback itu dieksekusi di background isolate Drift → crash MethodChannel!
+String? _resolvedDbPath;
+
 @DriftDatabase(
   tables: [
     SesiTable,
@@ -123,14 +128,24 @@ class AppDatabase extends _$AppDatabase {
 }
 
 
+/// Wajib dipanggil dari main() SEBELUM runApp() agar path sudah tersedia
+/// di main isolate. Ini menghindari crash MethodChannel di background isolate Drift.
+Future<void> initDatabasePath() async {
+  final dbFolder = await getApplicationDocumentsDirectory();
+  _resolvedDbPath = p.join(dbFolder.path, 'guru_offline_v2.sqlite');
+}
+
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final dbFolder = await getApplicationDocumentsDirectory();
-    final file = File(p.join(dbFolder.path, 'guru_offline_v2.sqlite'));
-    
-    // Gunakan NativeDatabase via FFI di background isolate!
-    // Ini 100% membypass MethodChannel Android (penyebab utama ANR/Signal 3 di ColorOS)
-    return NativeDatabase.createInBackground(file);
+    final path = _resolvedDbPath;
+    if (path == null) {
+      throw StateError(
+        '[AppDatabase] _resolvedDbPath belum diinisialisasi. '
+        'Pastikan initDatabasePath() dipanggil di main() sebelum runApp().',
+      );
+    }
+    final file = File(path);
+    return NativeDatabase(file);
   });
 }
 

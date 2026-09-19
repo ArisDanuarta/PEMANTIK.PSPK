@@ -165,16 +165,15 @@ class _SesiPageState extends ConsumerState<SesiPage> {
                 _buildServerStatusCard(isServerAktif, serverIpAsync),
                 const SizedBox(height: 32),
                 
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const SectionHeader(title: 'Live Monitor'),
-                    if (isServerAktif) 
-                      const SizedBox(
-                        width: 16, height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
-                      )
-                  ],
+                SectionHeader(
+                  title: 'Live Monitor',
+                  trailing: isServerAktif
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                        )
+                      : null,
                 ),
                 const SizedBox(height: 8),
                 Text('Memantau siswa yang mengumpulkan jawaban', style: AppTextStyles.bodySmall),
@@ -581,8 +580,24 @@ class _CountdownTimerState extends State<_CountdownTimer> {
   @override
   void initState() {
     super.initState();
-    _updateTime();
+    _initTime();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _updateTime());
+  }
+
+  void _initTime() {
+    final now = DateTime.now();
+    final diff = widget.validUntil.difference(now);
+    
+    if (diff.isNegative) {
+      _isExpired = true;
+      _timeLeft = 'Waktu Habis';
+      return;
+    }
+    
+    final h = diff.inHours.toString().padLeft(2, '0');
+    final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
+    final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
+    _timeLeft = '$h:$m:$s tersisa';
   }
 
   @override

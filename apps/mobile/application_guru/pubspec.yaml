@@ -15,7 +15,7 @@ dependencies:
   google_fonts: ^8.1.0
   flutter_svg: ^2.3.0
   lottie: ^3.5.1
-  cached_network_image: ^3.4.1
+  cached_network_image: ^4.0.0
 
   # State Management
   flutter_riverpod: ^3.3.2
@@ -51,12 +51,11 @@ dependencies:
   collection: ^1.19.1
   package_info_plus: ^10.2.1
   url_launcher: ^6.3.0
-  permission_handler: 11.3.1
+  permission_handler: ^13.0.2
   fl_chart: ^1.2.0
   synchronized: ^3.4.2
-  sqflite: ^2.4.4
-  drift_sqflite: ^2.0.1
   shared_preferences: ^2.5.5
+  sqlite3: ^3.5.2
   sqlite3_flutter_libs: ^0.6.0+eol
 
 dev_dependencies:
