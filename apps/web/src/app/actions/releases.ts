@@ -38,7 +38,7 @@ export async function uploadApkRelease(formData: FormData) {
     .getPublicUrl(uploadData.path);
 
   // 3. Simpan ke database
-  const { error: dbError } = await supabase.from("app_releases" as any).insert({
+  const { error: dbError } = await supabase.from("app_releases").insert({
     version_name: versionName,
     version_code: versionCode,
     release_notes: releaseNotes || null,
@@ -64,7 +64,7 @@ export async function createExternalRelease(data: {
 }) {
   const supabase = createServerClient();
 
-  const { error: dbError } = await supabase.from("app_releases" as any).insert({
+  const { error: dbError } = await supabase.from("app_releases").insert({
     version_name: data.versionName,
     version_code: data.versionCode,
     release_notes: data.releaseNotes || null,
@@ -81,16 +81,50 @@ export async function createExternalRelease(data: {
   return { success: true };
 }
 
-export async function updateRelease(id: string, data: any) {
+export async function updateRelease(id: string, data: Partial<{
+  version_name: string;
+  version_code: number;
+  release_notes: string | null;
+  download_url: string;
+  is_mandatory: boolean;
+  is_active: boolean;
+}>) {
   const supabase = createServerClient();
-  const { error } = await supabase.from("app_releases" as any).update(data).eq("id", id);
+  const { error } = await supabase.from("app_releases").update(data).eq("id", id);
   if (error) return { error: error.message };
   return { success: true };
 }
 
 export async function deleteRelease(id: string) {
   const supabase = createServerClient();
-  const { error } = await supabase.from("app_releases" as any).delete().eq("id", id);
+  const { error } = await supabase.from("app_releases").delete().eq("id", id);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+export async function getLatestActiveRelease(): Promise<{ downloadUrl: string | null }> {
+  try {
+    const supabase = createServerClient();
+    const { data } = await supabase
+      .from("app_releases")
+      .select("download_url")
+      .eq("is_active", true)
+      .order("version_code", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (data?.download_url) {
+      let url = data.download_url;
+      if (url.includes("drive.google.com/file/d/")) {
+        const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+        if (match && match[1]) {
+          url = `https://drive.google.com/uc?export=download&id=${match[1]}`;
+        }
+      }
+      return { downloadUrl: url };
+    }
+  } catch (err) {
+    console.error("Error fetching latest release:", err);
+  }
+  return { downloadUrl: null };
 }

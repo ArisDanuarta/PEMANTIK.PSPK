@@ -146,6 +146,39 @@ export type Database = {
           },
         ]
       }
+      app_releases: {
+        Row: {
+          created_at: string
+          download_url: string
+          id: string
+          is_active: boolean
+          is_mandatory: boolean
+          release_notes: string | null
+          version_code: number
+          version_name: string
+        }
+        Insert: {
+          created_at?: string
+          download_url: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          release_notes?: string | null
+          version_code: number
+          version_name: string
+        }
+        Update: {
+          created_at?: string
+          download_url?: string
+          id?: string
+          is_active?: boolean
+          is_mandatory?: boolean
+          release_notes?: string | null
+          version_code?: number
+          version_name?: string
+        }
+        Relationships: []
+      }
       assessment_access: {
         Row: {
           category_id: string
