@@ -38,6 +38,9 @@ import CapaianHeaderFilters, {
 import CapaianKpiStrip from "./CapaianKpiStrip";
 import CapaianSkeleton from "./CapaianSkeleton";
 import DivergingLevelChart from "./DivergingLevelChart";
+import EquityDumbbellChart from "./EquityDumbbellChart";
+import IndividualTrajectoryList from "./IndividualTrajectoryList";
+import ReflectiveNotesAndLegend from "./ReflectiveNotesAndLegend";
 import SankeyFlowChart from "./SankeyFlowChart";
 
 interface CapaianShellProps {
@@ -318,6 +321,27 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
     setG4Filter("all");
   }, []);
 
+  const handleJumpToPriority = useCallback(() => {
+    if (pairedDataset.mode === "longitudinal") {
+      if (stats.stayMin > 0 && stats.down > 0) setG4Filter("prioritas");
+      else if (stats.stayMin > 0) setG4Filter("stay_min");
+      else if (stats.down > 0) setG4Filter("down");
+      else setG4Filter("prioritas");
+    } else {
+      setG4Filter("prioritas");
+    }
+    const targetEl = document.getElementById("trajectory-section");
+    if (targetEl) {
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      targetEl.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "start",
+      });
+    }
+  }, [pairedDataset.mode, stats.down, stats.stayMin]);
+
   // Empty state jika komunitas/sekolah belum memiliki sesi ujian selesai sama sekali
   if (categories.length === 0) {
     return (
@@ -435,9 +459,9 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
             onToggleRowFilter={handleToggleRowFilter}
           />
 
-          {/* Baris Analitik 2 Kolom: Grafik 2 (Sankey) & Slot Grafik 3 (Equity) */}
+          {/* Baris Analitik 2 Kolom: Grafik 2 (Sankey) & Grafik 3 (Equity Dumbbell) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-6 min-w-0">
+            <div className="lg:col-span-6 min-w-0 flex flex-col">
               <SankeyFlowChart
                 mode={pairedDataset.mode}
                 phase1Label={phase1}
@@ -449,18 +473,42 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
               />
             </div>
 
-            <section
-              aria-label="Slot Grafik 3 Equity View"
-              className="lg:col-span-6 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-xs text-slate-600 flex flex-col justify-center space-y-1.5"
-              data-g4-filter={g4Filter}
-              data-equity-sections={equitySections.length}
-            >
-              <p className="font-semibold text-[#102e50]">
-                Slot Grafik 3 (Equity Dumbbell), Grafik 4 (Peta Panah Individu), &amp; Catatan Reflektif (Task 5).
-              </p>
-              <p>{reflectiveNotes.equityText}</p>
-            </section>
+            <div className="lg:col-span-6 min-w-0 flex flex-col">
+              <EquityDumbbellChart
+                scope={scope}
+                mode={pairedDataset.mode}
+                phase1Label={phase1}
+                phase2Label={phase2}
+                thresholdLevel={activeThreshold}
+                sections={equitySections}
+              />
+            </div>
           </div>
+
+          {/* Grafik 4: Peta Panah Capaian Individu */}
+          <IndividualTrajectoryList
+            scope={scope}
+            mode={pairedDataset.mode}
+            phase1Label={phase1}
+            phase2Label={phase2}
+            records={scopedRecords}
+            levels={levels}
+            stats={stats}
+            thresholdLevel={activeThreshold}
+            isAnonymous={isAnonymous}
+            activeFilter={g4Filter}
+            onFilterChange={setG4Filter}
+          />
+
+          {/* Catatan Reflektif & Keterangan Level Dinamis */}
+          <ReflectiveNotesAndLegend
+            subjectArea={
+              dataset?.subjectArea ?? categories[0]?.subjectArea ?? "numerasi"
+            }
+            levels={levels}
+            notes={reflectiveNotes}
+            onJumpToPriority={handleJumpToPriority}
+          />
         </>
       )}
     </div>
