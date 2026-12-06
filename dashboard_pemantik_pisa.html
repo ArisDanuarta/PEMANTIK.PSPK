@@ -1,0 +1,1635 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard PEMANTIK Numerasi Komunitas — Gaya Laporan PISA</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .btn-seg {
+      position: relative;
+      transition: color 140ms ease, background-color 140ms ease;
+    }
+    .btn-seg[aria-pressed="true"] {
+      color: var(--foreground);
+      font-weight: 600;
+      background-color: var(--card);
+      box-shadow: inset 0 -2px 0 var(--primary);
+    }
+    .btn-filter {
+      position: relative;
+      border-bottom: 2px solid transparent;
+      transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    }
+    .btn-filter[aria-pressed="true"] {
+      color: var(--foreground);
+      font-weight: 600;
+      border-bottom-color: var(--primary);
+      background-color: color-mix(in srgb, var(--primary) 10%, transparent);
+    }
+    .pisa-row,
+    .sankey-ribbon,
+    .sankey-node,
+    .equity-row {
+      cursor: pointer;
+      transition: opacity 150ms ease;
+    }
+    .trajectory-row {
+      transition: background-color 120ms ease;
+    }
+    .trajectory-row:hover {
+      background-color: color-mix(in srgb, var(--primary) 6%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 space-y-5 min-w-0">
+
+    <!-- 1. Editorial Header & Data Provenance -->
+    <header class="border-t-4 pt-4 space-y-4" style="border-top-color: #102e50;">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="space-y-1.5 min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-widest text-[var(--muted-foreground)]">
+            Pemantauan Komunitas PEMANTIK &middot; Numerasi (Level 0–4)
+          </p>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--foreground)]">
+            Dashboard Capaian &amp; Perkembangan Numerasi Komunitas
+          </h1>
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full shrink-0" style="background:#0874aa"></span>
+              <span><strong>Tahap 1:</strong> Data Aktual PEMANTIK 2025 (3 Kabupaten, N = 1.339, Teranonimkan)</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="inline-block w-2 h-2 rounded-full shrink-0" style="background:#f2af3e"></span>
+              <span><strong>Tahap 2:</strong> Simulasi Tindak Lanjut</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Tampilan Angka Toggle -->
+        <div class="flex items-center gap-2 self-start lg:self-auto shrink-0">
+          <span class="text-xs text-[var(--muted-foreground)]">Tampilan angka:</span>
+          <div
+            role="group"
+            aria-label="Pilih tampilan angka persen atau jumlah anak"
+            class="inline-flex rounded-md border border-[var(--border)] bg-[var(--content)] p-0.5"
+          >
+            <button
+              type="button"
+              id="mode-pct"
+              aria-pressed="true"
+              class="btn-seg px-3 py-1.5 text-xs rounded-sm text-[var(--muted-foreground)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            >Persen (%)</button>
+            <button
+              type="button"
+              id="mode-count"
+              aria-pressed="false"
+              class="btn-seg px-3 py-1.5 text-xs rounded-sm text-[var(--muted-foreground)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            >Jumlah (n)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cascading Filter Row -->
+      <div class="rounded-md border border-[var(--card-border)] bg-[var(--card)] p-3 space-y-2.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+          <label class="block space-y-1 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">Kabupaten</span>
+            <select
+              id="filter-kab"
+              class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            ></select>
+          </label>
+
+          <label class="block space-y-1 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">Sekolah (Alfabetis)</span>
+            <select
+              id="filter-sek"
+              class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            ></select>
+          </label>
+
+          <label class="block space-y-1 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">Gender</span>
+            <select
+              id="filter-gender"
+              class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            >
+              <option value="all">Semua Gender</option>
+              <option value="Perempuan">Perempuan</option>
+              <option value="Laki-laki">Laki-laki</option>
+            </select>
+          </label>
+
+          <label class="block space-y-1 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">SES</span>
+            <select
+              id="filter-ses"
+              class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            >
+              <option value="all">Semua SES</option>
+              <option value="Bawah">Bawah</option>
+              <option value="Menengah Bawah">Menengah Bawah</option>
+              <option value="Menengah Atas">Menengah Atas</option>
+            </select>
+          </label>
+
+          <label class="block space-y-1 text-xs">
+            <span class="font-semibold text-[var(--muted-foreground)]">Kelas</span>
+            <select
+              id="filter-kelas"
+              class="w-full rounded border border-[var(--border)] bg-[var(--background)] px-2.5 py-1.5 text-xs text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+            ></select>
+          </label>
+
+          <div class="flex items-center justify-between lg:justify-end gap-2 pt-1">
+            <span id="active-scope-meta" class="text-xs font-semibold tabular-nums text-[var(--foreground)]"></span>
+            <button
+              type="button"
+              id="btn-reset-filters"
+              class="px-2.5 py-1.5 text-xs font-semibold rounded border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] hover:opacity-85 cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0"
+            >Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Shared Sequential Level Scale Legend (Label Level Saja) -->
+      <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span class="font-semibold text-[var(--muted-foreground)]">Skala Level PEMANTIK:</span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-xs shrink-0 border border-[var(--card-border)]" style="background:#dbe6f0"></span>
+            <span><strong>L0</strong> Level 0</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-xs shrink-0" style="background:#9ec2dc"></span>
+            <span><strong>L1</strong> Level 1</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-xs shrink-0" style="background:#4d94be"></span>
+            <span><strong>L2</strong> Level 2</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-xs shrink-0" style="background:#0874aa"></span>
+            <span><strong>L3</strong> Level 3</span>
+          </span>
+          <span class="inline-flex items-center gap-1.5">
+            <span class="inline-block w-3 h-3 rounded-xs shrink-0" style="background:#102e50"></span>
+            <span><strong>L4</strong> Level 4</span>
+          </span>
+        </div>
+        <span class="text-xs text-[var(--muted-foreground)]">
+          Pelaporan berbasis label level (tanpa kategori lulus/gagal)
+        </span>
+      </div>
+    </header>
+
+    <!-- 2. 4-Column Editorial KPI Strip -->
+    <section aria-label="Ringkasan indikator utama" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1 min-w-0">
+        <p class="text-xs font-medium text-[var(--muted-foreground)]">Rata-rata Level (0–4)</p>
+        <p id="kpi-mean-main" class="text-lg sm:text-xl font-bold tabular-nums text-[var(--foreground)]"></p>
+        <p id="kpi-mean-sub" class="text-xs font-medium tabular-nums" style="color:#0874aa"></p>
+      </div>
+
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1 min-w-0">
+        <p class="text-xs font-medium text-[var(--muted-foreground)]">Anak Naik Level</p>
+        <p id="kpi-up-main" class="text-lg sm:text-xl font-bold tabular-nums text-[var(--foreground)]"></p>
+        <p id="kpi-up-sub" class="text-xs text-[var(--muted-foreground)] tabular-nums"></p>
+      </div>
+
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1 min-w-0">
+        <p class="text-xs font-medium text-[var(--muted-foreground)]">Jangkauan &ge; Level 1</p>
+        <p id="kpi-l1-main" class="text-lg sm:text-xl font-bold tabular-nums text-[var(--foreground)]"></p>
+        <p id="kpi-l1-sub" class="text-xs font-medium tabular-nums" style="color:#0874aa"></p>
+      </div>
+
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-3.5 space-y-1 min-w-0">
+        <p class="text-xs font-medium text-[var(--muted-foreground)]">Jangkauan &ge; Level 2</p>
+        <p id="kpi-l2-main" class="text-lg sm:text-xl font-bold tabular-nums text-[var(--foreground)]"></p>
+        <p id="kpi-l2-sub" class="text-xs text-[var(--muted-foreground)] tabular-nums"></p>
+      </div>
+    </section>
+
+    <!-- 3. Grafik 1: Peta Distribusi Level 0-4 Bergaya PISA -->
+    <section class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col xl:flex-row xl:items-start justify-between gap-3 border-b border-[var(--card-border)] pb-3">
+        <div class="space-y-1 min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Grafik 1 &middot; Peta Distribusi Level 0–4 Bergaya PISA
+          </p>
+          <h2 id="g1-title" class="text-sm sm:text-base font-bold text-[var(--foreground)] leading-snug"></h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Disajikan secara deskriptif-reflektif untuk pemetaan pendampingan, bukan pemeringkatan sekolah. Batang tipis = Tahap 1, batang tebal = Tahap 2.
+          </p>
+        </div>
+
+        <!-- Two compact controls: Dimension & Reference Threshold -->
+        <div class="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2.5 shrink-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-[var(--muted-foreground)]">Bandingkan:</span>
+            <div
+              id="g1-dim-group"
+              role="group"
+              aria-label="Pilih dimensi perbandingan grafik utama"
+              class="inline-flex flex-wrap rounded-md border border-[var(--border)] bg-[var(--content)] p-0.5"
+            ></div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-[var(--muted-foreground)]">Garis Acuan:</span>
+            <div
+              id="g1-thresh-group"
+              role="group"
+              aria-label="Pilih garis acuan jangkauan level"
+              class="inline-flex rounded-md border border-[var(--border)] bg-[var(--content)] p-0.5"
+            ></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="g1-school-note" hidden class="rounded border border-[var(--card-border)] bg-[var(--content)] px-3 py-1.5 text-xs text-[var(--muted-foreground)]">
+        Menampilkan 10 sekolah dengan peserta terbanyak secara alfabetis; pilih 1 kabupaten pada filter di atas untuk melihat seluruh sekolah di wilayah tersebut.
+      </div>
+
+      <div class="w-full overflow-x-auto">
+        <svg
+          id="diverging-svg"
+          viewBox="0 0 860 320"
+          class="w-full min-w-[660px] h-auto block select-none"
+          role="img"
+          aria-label="Grafik batang diverging bergaya PISA untuk distribusi Level 0 hingga Level 4 antara Tahap 1 dan Tahap 2"
+        ></svg>
+      </div>
+
+      <div
+        id="g1-detail"
+        aria-live="polite"
+        class="pt-2.5 border-t border-[var(--card-border)] text-xs text-[var(--foreground)] flex items-center gap-2"
+      >
+        <span id="g1-detail-dot" class="inline-block w-2 h-2 rounded-full shrink-0" style="background:#102e50"></span>
+        <span id="g1-detail-text"></span>
+      </div>
+    </section>
+
+    <!-- 4. Two-Column Analytical Row: Grafik 2 (Sankey L0-L4) & Grafik 3 (Equity Dumbbell) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Grafik 2: Alur Perpindahan Individu (Sankey L0-L4) -->
+      <section class="lg:col-span-6 rounded-md border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 flex flex-col justify-between space-y-3 min-w-0">
+        <div class="space-y-1 border-b border-[var(--card-border)] pb-3">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Grafik 2 &middot; Alur Perpindahan Individu (Level 0–4)
+          </p>
+          <h2 id="g2-title" class="text-sm sm:text-base font-bold text-[var(--foreground)] leading-snug"></h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Level 4 berada di paling atas dan Level 0 di paling bawah; garis putus-putus mengikuti acuan jangkauan yang dipilih di Grafik 1.
+          </p>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <svg
+            id="sankey-svg"
+            viewBox="0 0 560 306"
+            class="w-full min-w-[420px] h-auto block select-none"
+            role="img"
+            aria-label="Diagram alur perpindahan anak dari Level 0 hingga Level 4 antara Tahap 1 dan Tahap 2"
+          ></svg>
+        </div>
+
+        <div
+          id="g2-detail"
+          aria-live="polite"
+          class="pt-2.5 border-t border-[var(--card-border)] text-xs text-[var(--foreground)] flex items-start gap-2"
+        >
+          <span id="g2-detail-dot" class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0" style="background:#0874aa"></span>
+          <span id="g2-detail-text"></span>
+        </div>
+      </section>
+
+      <!-- Grafik 3: Peta Pemerataan ala PISA (Equity Dumbbell) -->
+      <section class="lg:col-span-6 rounded-md border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 flex flex-col justify-between space-y-3 min-w-0">
+        <div class="space-y-1 border-b border-[var(--card-border)] pb-3">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Grafik 3 &middot; Peta Pemerataan Ala PISA (Equity View)
+          </p>
+          <h2 id="g3-equity-title" class="text-sm sm:text-base font-bold text-[var(--foreground)] leading-snug"></h2>
+          <p id="g3-equity-sub" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <div class="w-full overflow-x-auto">
+          <svg
+            id="equity-svg"
+            viewBox="0 0 540 306"
+            class="w-full min-w-[400px] h-auto block select-none"
+            role="img"
+            aria-label="Grafik peta pemerataan persentase jangkauan level menurut gender, SES, dan kabupaten atau sekolah"
+          ></svg>
+        </div>
+
+        <div
+          id="g3-equity-detail"
+          aria-live="polite"
+          class="pt-2.5 border-t border-[var(--card-border)] text-xs text-[var(--foreground)] flex items-start gap-2"
+        >
+          <span id="g3-equity-dot" class="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0" style="background:#102e50"></span>
+          <span id="g3-equity-text"></span>
+        </div>
+      </section>
+    </div>
+
+    <!-- 5. Grafik 4: Full-Width Peta Panah Capaian Individu (L0-L4) -->
+    <section class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5 space-y-3">
+      <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-3 border-b border-[var(--card-border)] pb-3">
+        <div class="space-y-1 min-w-0">
+          <p class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Grafik 4 &middot; Peta Panah Capaian Individu
+          </p>
+          <h2 id="g4-title" class="text-sm sm:text-base font-bold text-[var(--foreground)] leading-snug"></h2>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            Lingkaran kosong (&#9675;) menandai level Tahap 1, titik penuh (&#9679;) menandai level Tahap 2. Identitas siswa diganti kode anonim.
+          </p>
+        </div>
+
+        <div
+          id="g4-filter-group"
+          role="group"
+          aria-label="Filter status perkembangan individu"
+          class="flex flex-wrap items-center gap-1"
+        ></div>
+      </div>
+
+      <div
+        id="g4-priority-banner"
+        hidden
+        class="flex items-center justify-between gap-2 rounded border border-[var(--card-border)] bg-[var(--content)] px-3 py-2 text-xs"
+      >
+        <span class="text-[var(--foreground)]">
+          Menampilkan gabungan <strong>Prioritas Pendampingan</strong> (siswa yang masih tertahan di Level 0 atau mengalami penurunan level).
+        </span>
+        <button
+          type="button"
+          id="g4-priority-reset"
+          class="text-xs font-semibold underline cursor-pointer shrink-0"
+          style="color: var(--primary)"
+        >Tampilkan semua</button>
+      </div>
+
+      <div class="w-full overflow-x-auto">
+        <div class="min-w-[640px]">
+          <div class="grid grid-cols-12 items-center gap-2 px-2.5 pb-2 text-xs font-semibold text-[var(--muted-foreground)] border-b border-[var(--card-border)]">
+            <div class="col-span-2">Kode Siswa</div>
+            <div class="col-span-3">Sekolah &amp; Kabupaten</div>
+            <div class="col-span-2">Kelas &middot; Gender &middot; SES</div>
+            <div class="col-span-4 grid grid-cols-5 text-center">
+              <span>L0</span>
+              <span>L1</span>
+              <span>L2</span>
+              <span>L3</span>
+              <span>L4</span>
+            </div>
+            <div class="col-span-1 text-right">Status</div>
+          </div>
+
+          <div
+            id="trajectory-list"
+            class="max-h-[340px] overflow-y-auto divide-y divide-[var(--card-border)] pr-1"
+            tabindex="0"
+            aria-label="Daftar lintasan capaian individu siswa"
+          ></div>
+        </div>
+      </div>
+
+      <div id="g4-loadmore-wrap" hidden class="flex items-center justify-between pt-2 border-t border-[var(--card-border)] text-xs">
+        <span id="g4-showing-meta" class="text-[var(--muted-foreground)] tabular-nums"></span>
+        <button
+          type="button"
+          id="btn-load-more"
+          class="px-3 py-1.5 rounded border border-[var(--border)] bg-[var(--content)] font-semibold text-[var(--foreground)] hover:opacity-85 cursor-pointer"
+        >Tampilkan 60 anak berikutnya</button>
+      </div>
+    </section>
+
+    <!-- 6. Bottom Section: Catatan Reflektif Komunitas & Keterangan Level Q-Matrix -->
+    <section aria-label="Catatan reflektif komunitas" class="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 space-y-1.5 min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wider" style="color:#0874aa">Perkembangan Utama</p>
+        <p id="rec-gain" class="text-xs sm:text-sm leading-relaxed text-[var(--foreground)]"></p>
+      </div>
+
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 space-y-2 min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wider" style="color:#a8281c">Fokus Pendampingan</p>
+        <p id="rec-focus" class="text-xs sm:text-sm leading-relaxed text-[var(--foreground)]"></p>
+        <button
+          type="button"
+          id="btn-jump-priority"
+          class="inline-flex items-center gap-1 text-xs font-semibold underline underline-offset-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]"
+          style="color: var(--primary)"
+        >Lihat daftarnya di Grafik 4 &rarr;</button>
+      </div>
+
+      <div class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 space-y-1.5 min-w-0">
+        <p class="text-xs font-semibold uppercase tracking-wider" style="color:#102e50">Pola Pemerataan (SES &amp; Gender)</p>
+        <p id="rec-equity" class="text-xs sm:text-sm leading-relaxed text-[var(--foreground)]"></p>
+      </div>
+    </section>
+
+    <!-- Keterangan Level 0-4 Numerasi PEMANTIK (berbasis Q-Matrix) & Metodologi -->
+    <section aria-label="Keterangan tingkat numerasi PEMANTIK" class="rounded-md border border-[var(--border)] bg-[var(--card)] p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[var(--card-border)] pb-2">
+        <h2 class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+          Keterangan Level 0–4 Numerasi PEMANTIK (Berbasis Q-Matrix Proses &amp; Konten Matematis)
+        </h2>
+        <span class="text-xs text-[var(--muted-foreground)]">5 konten (Bilangan, Pola &amp; Aljabar, Geometri, Pengukuran, Data) &times; 3 proses</span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs leading-relaxed">
+        <div class="border-l-4 pl-3 space-y-0.5" style="border-left-color:#9ec2dc">
+          <p class="font-bold text-[var(--foreground)]">Level 0 &middot; Awal</p>
+          <p class="text-[var(--muted-foreground)]">Pemahaman paling dasar pada bilangan cacah awal, pengenalan bangun datar, dan membaca nilai langsung.</p>
+        </div>
+        <div class="border-l-4 pl-3 space-y-0.5" style="border-left-color:#78abcf">
+          <p class="font-bold text-[var(--foreground)]">Level 1 &middot; Dasar Lanjut</p>
+          <p class="text-[var(--muted-foreground)]">Operasi hitung sederhana, melengkapi pola gambar/bilangan dasar, dan membandingkan ukuran langsung.</p>
+        </div>
+        <div class="border-l-4 pl-3 space-y-0.5" style="border-left-color:#4d94be">
+          <p class="font-bold text-[var(--foreground)]">Level 2 &middot; Penerapan</p>
+          <p class="text-[var(--muted-foreground)]">Menerapkan prosedur hitung pada soal kontekstual, membaca skala/tabel sederhana, dan pengukuran satuan.</p>
+        </div>
+        <div class="border-l-4 pl-3 space-y-0.5" style="border-left-color:#0874aa">
+          <p class="font-bold text-[var(--foreground)]">Level 3 &middot; Menengah</p>
+          <p class="text-[var(--muted-foreground)]">Penerapan &amp; penalaran pada pecahan/desimal, proporsi, keliling/volume, serta menafsirkan diagram.</p>
+        </div>
+        <div class="border-l-4 pl-3 space-y-0.5" style="border-left-color:#102e50">
+          <p class="font-bold text-[var(--foreground)]">Level 4 &middot; Penalaran</p>
+          <p class="text-[var(--muted-foreground)]">Analisis multi-langkah, penalaran spasial/kesebangunan, dan penarikan kesimpulan data serta peluang.</p>
+        </div>
+      </div>
+
+      <p class="pt-2 border-t border-[var(--card-border)] text-xs text-[var(--muted-foreground)] leading-relaxed">
+        <strong class="text-[var(--foreground)]">Catatan Metodologi PEMANTIK:</strong> Karena asesmen adaptif menuntut ketuntasan tiap jenjang untuk naik ke level berikutnya, capaian disajikan memakai <strong>label level (0–4)</strong> tanpa pengelompokan lulus/gagal, dan daftar sekolah diurutkan secara <strong>alfabetis</strong> untuk refleksi pendampingan—bukan pemeringkatan sekolah. Kelompok dengan jumlah peserta kecil (<em>n</em> &lt; 10) ditandai agar dibaca hati-hati.
+      </p>
+    </section>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. Embedded Anonymized PEMANTIK T1 Data + Deterministic T2 (N = 1,339)
+    // =========================================================================
+    const RAW_DATA = {"kabs":[{"id":"pali","name":"Kab. PALI","full":"Kabupaten Penukal Abab Lematang Ilir"},{"id":"ps","name":"Kab. Pesisir Selatan","full":"Kabupaten Pesisir Selatan"},{"id":"kb","name":"Kab. Kutai Barat","full":"Kabupaten Kutai Barat"}],"schools":[{"kabIdx":0,"name":"SD NEGERI 39 TALANG UBI"},{"kabIdx":0,"name":"SD NEGERI 4 PENUKAL"},{"kabIdx":0,"name":"SDN 11 TANAH ABANG"},{"kabIdx":0,"name":"SDN 12 TANAH ABANG"},{"kabIdx":0,"name":"SDN 13 PENUKAL"},{"kabIdx":0,"name":"SDN 17 TALANG UBI"},{"kabIdx":0,"name":"SDN 2 PENUKAL UTARA"},{"kabIdx":0,"name":"SDN 2 TANAH ABANG"},{"kabIdx":0,"name":"SDN 21 TALANG UBI"},{"kabIdx":0,"name":"SDN 30 TALANG UBI"},{"kabIdx":0,"name":"SDN 36 TALANG UBI"},{"kabIdx":0,"name":"SDN 4 ABAB"},{"kabIdx":0,"name":"SDN 4 PENUKAL UTARA"},{"kabIdx":0,"name":"SDN 5 TALANG UBI"},{"kabIdx":0,"name":"SDN 7 TALANG UBI"},{"kabIdx":0,"name":"SDN 8 TALANG UBI"},{"kabIdx":0,"name":"SDN 8 TANAH ABANG"},{"kabIdx":1,"name":"SDN 10 PASAR MELINTANG"},{"kabIdx":1,"name":"SMP NEGERI 1 LENGAYANG"},{"kabIdx":1,"name":"SMP NEGERI 2 LENGAYANG"},{"kabIdx":1,"name":"SMP NEGERI 3 LENGAYANG"},{"kabIdx":1,"name":"UPT SDN 03 BUKIT TAMBUN TULANG"},{"kabIdx":1,"name":"UPT SDN 04 AIRPURA"},{"kabIdx":1,"name":"UPT SDN 09 NILAU"},{"kabIdx":1,"name":"UPT SDN 09 PANCUNG SOAL"},{"kabIdx":1,"name":"UPT SDN 34 SIGUNTUR TUA"},{"kabIdx":1,"name":"UPT SDN 35 LABUHAN TANJAK"},{"kabIdx":1,"name":"UPT SDN NO 03 KOTO PULAI"},{"kabIdx":1,"name":"UPT. SDN 30 DESA BARU"},{"kabIdx":2,"name":"SDN 007 BONGAN"},{"kabIdx":2,"name":"SDN 010 BONGAN"}],"kelasGroups":["Kelas 1–2","Kelas 3–4","Kelas 5–6","Lainnya"],"genders":["Perempuan","Laki-laki"],"sesList":["Bawah","Menengah Bawah","Menengah Atas"],"rows":[["PALI-001",0,0,2,0,1,0,1],["PALI-002",0,0,2,0,1,2,2],["PALI-003",0,0,2,1,1,0,1],["PALI-004",0,0,2,1,0,1,2],["PALI-005",0,0,2,0,1,2,2],["PALI-006",0,0,2,1,0,0,2],["PALI-007",0,0,2,0,0,0,2],["PALI-008",0,0,2,0,1,1,2],["PALI-009",0,0,2,0,1,0,1],["PALI-010",0,0,2,0,0,0,1],["PALI-011",0,0,2,0,1,1,2],["PALI-012",0,0,2,1,1,0,0],["PALI-013",0,0,2,0,1,1,2],["PALI-014",0,0,2,1,1,0,1],["PALI-015",0,0,2,0,1,1,2],["PALI-016",0,0,2,0,1,4,4],["PALI-017",0,0,2,1,1,3,3],["PALI-018",0,0,2,1,1,1,3],["PALI-019",0,0,2,0,1,2,4],["PALI-020",0,0,2,0,1,0,1],["PALI-021",0,1,1,0,1,0,1],["PALI-022",0,1,1,1,1,0,1],["PALI-023",0,1,1,0,1,0,1],["PALI-024",0,1,1,0,1,0,0],["PALI-025",0,1,1,1,1,0,2],["PALI-026",0,1,1,0,1,0,0],["PALI-027",0,1,1,0,1,0,1],["PALI-028",0,1,1,1,2,1,1],["PALI-029",0,1,1,1,1,0,1],["PALI-030",0,1,1,0,1,0,1],["PALI-031",0,1,1,0,1,1,0],["PALI-032",0,1,1,0,1,0,2],["PALI-033",0,1,1,1,1,0,1],["PALI-034",0,1,1,0,1,1,1],["PALI-035",0,1,1,1,1,0,0],["PALI-036",0,1,1,1,2,1,3],["PALI-037",0,1,1,0,1,0,1],["PALI-038",0,1,1,1,1,0,1],["PALI-039",0,1,1,0,1,0,2],["PALI-040",0,1,1,1,0,0,1],["PALI-041",0,1,1,0,1,0,0],["PALI-042",0,1,1,0,1,0,1],["PALI-043",0,1,1,1,1,1,2],["PALI-044",0,1,1,1,1,1,2],["PALI-045",0,1,1,0,1,0,1],["PALI-046",0,1,1,0,1,0,0],["PALI-047",0,2,1,1,1,1,2],["PALI-048",0,2,1,0,1,1,2],["PALI-049",0,2,1,0,1,1,2],["PALI-050",0,2,1,1,1,1,3],["PALI-051",0,2,1,1,1,1,2],["PALI-052",0,2,1,1,1,1,1],["PALI-053",0,2,1,1,1,1,1],["PALI-054",0,2,1,0,0,1,2],["PALI-055",0,2,1,1,1,1,2],["PALI-056",0,2,1,1,1,1,2],["PALI-057",0,2,1,1,1,1,0],["PALI-058",0,2,1,0,1,1,1],["PALI-059",0,2,1,0,1,1,2],["PALI-060",0,2,1,0,1,1,1],["PALI-061",0,2,1,0,1,1,2],["PALI-062",0,2,1,0,0,1,1],["PALI-063",0,2,1,0,0,1,2],["PALI-064",0,2,1,0,1,1,3],["PALI-065",0,2,2,1,1,0,0],["PALI-066",0,2,2,0,1,1,1],["PALI-067",0,2,2,1,1,1,1],["PALI-068",0,2,2,0,1,3,4],["PALI-069",0,2,2,1,1,1,2],["PALI-070",0,2,2,1,1,1,2],["PALI-071",0,2,2,0,1,1,3],["PALI-072",0,2,2,1,1,1,1],["PALI-073",0,2,2,0,0,3,3],["PALI-074",0,2,1,0,1,1,2],["PALI-075",0,2,1,0,0,1,2],["PALI-076",0,3,2,0,1,1,3],["PALI-077",0,3,1,0,1,1,1],["PALI-078",0,3,1,0,1,0,1],["PALI-079",0,3,1,1,1,1,2],["PALI-080",0,3,1,1,1,0,1],["PALI-081",0,3,1,0,1,0,1],["PALI-082",0,3,1,0,1,1,3],["PALI-083",0,3,1,1,0,0,1],["PALI-084",0,3,1,1,1,0,1],["PALI-085",0,3,1,1,1,2,2],["PALI-086",0,3,1,1,1,0,0],["PALI-087",0,3,1,1,1,0,1],["PALI-088",0,3,1,1,0,0,2],["PALI-089",0,3,1,0,1,1,2],["PALI-090",0,3,1,0,1,1,2],["PALI-091",0,3,1,0,1,0,1],["PALI-092",0,3,1,1,1,1,2],["PALI-093",0,3,1,0,1,0,1],["PALI-094",0,3,1,0,0,0,1],["PALI-095",0,3,1,0,1,0,0],["PALI-096",0,3,1,1,1,0,2],["PALI-097",0,3,1,0,1,1,2],["PALI-098",0,3,1,1,1,0,1],["PALI-099",0,3,1,1,0,0,1],["PALI-100",0,3,2,1,0,1,1],["PALI-101",0,3,2,1,0,1,2],["PALI-102",0,3,2,0,1,0,1],["PALI-103",0,3,2,1,1,1,2],["PALI-104",0,3,2,1,0,1,2],["PALI-105",0,3,2,1,1,4,4],["PALI-106",0,3,2,1,0,1,2],["PALI-107",0,3,2,0,0,1,2],["PALI-108",0,3,2,0,0,0,2],["PALI-109",0,3,2,1,0,0,2],["PALI-110",0,3,2,1,1,0,1],["PALI-111",0,3,2,1,1,3,4],["PALI-112",0,3,2,0,1,0,1],["PALI-113",0,3,2,1,1,0,1],["PALI-114",0,3,2,0,0,2,3],["PALI-115",0,3,2,0,0,0,1],["PALI-116",0,3,2,0,1,1,2],["PALI-117",0,3,2,0,0,0,1],["PALI-118",0,3,2,0,0,2,3],["PALI-119",0,3,2,0,1,2,3],["PALI-120",0,3,2,0,1,1,2],["PALI-121",0,3,2,0,0,3,3],["PALI-122",0,3,2,1,0,1,1],["PALI-123",0,3,2,1,1,1,3],["PALI-124",0,3,2,1,1,0,1],["PALI-125",0,3,2,1,1,1,2],["PALI-126",0,3,2,1,1,0,1],["PALI-127",0,3,2,0,1,0,1],["PALI-128",0,3,2,1,1,0,0],["PALI-129",0,3,2,0,1,2,3],["PALI-130",0,3,2,1,1,1,1],["PALI-131",0,3,2,1,1,2,2],["PALI-132",0,3,2,1,0,0,1],["PALI-133",0,3,2,1,1,4,4],["PALI-134",0,4,0,0,2,3,3],["PALI-135",0,4,0,0,1,1,1],["PALI-136",0,4,0,0,2,2,2],["PALI-137",0,4,2,0,2,1,2],["PALI-138",0,4,1,1,2,3,3],["PALI-139",0,4,1,1,1,1,1],["PALI-140",0,4,1,1,1,1,3],["PALI-141",0,4,0,1,1,1,2],["PALI-142",0,4,1,0,1,2,2],["PALI-143",0,4,1,1,1,1,2],["PALI-144",0,4,1,0,1,2,2],["PALI-145",0,4,2,0,1,2,4],["PALI-146",0,4,2,0,1,0,1],["PALI-147",0,4,2,1,1,1,2],["PALI-148",0,4,1,1,1,3,3],["PALI-149",0,4,1,0,1,1,1],["PALI-150",0,4,2,0,1,3,2],["PALI-151",0,4,2,0,1,1,3],["PALI-152",0,4,2,0,1,1,1],["PALI-153",0,4,1,1,1,3,4],["PALI-154",0,4,1,0,1,2,2],["PALI-155",0,5,1,0,1,1,3],["PALI-156",0,5,1,0,1,2,4],["PALI-157",0,5,1,0,2,0,0],["PALI-158",0,5,1,0,2,0,1],["PALI-159",0,5,1,0,1,1,3],["PALI-160",0,5,1,0,1,1,2],["PALI-161",0,5,1,0,1,1,2],["PALI-162",0,5,1,0,1,0,1],["PALI-163",0,5,1,0,2,1,2],["PALI-164",0,5,1,0,1,1,2],["PALI-165",0,5,1,0,1,1,1],["PALI-166",0,5,1,1,1,0,1],["PALI-167",0,5,1,0,1,0,1],["PALI-168",0,5,1,1,1,0,2],["PALI-169",0,5,1,0,1,1,1],["PALI-170",0,5,1,1,1,3,4],["PALI-171",0,5,1,0,1,0,0],["PALI-172",0,5,1,1,1,0,0],["PALI-173",0,5,1,0,1,1,2],["PALI-174",0,5,1,0,2,0,1],["PALI-175",0,5,1,0,1,1,1],["PALI-176",0,5,1,0,1,2,3],["PALI-177",0,5,1,1,1,1,2],["PALI-178",0,5,1,1,1,1,1],["PALI-179",0,5,1,0,0,1,3],["PALI-180",0,5,1,1,2,0,1],["PALI-181",0,5,1,1,0,1,3],["PALI-182",0,5,1,1,1,1,2],["PALI-183",0,5,1,0,1,0,0],["PALI-184",0,5,1,0,0,1,3],["PALI-185",0,5,1,0,2,1,2],["PALI-186",0,5,1,1,1,0,1],["PALI-187",0,5,1,0,1,0,0],["PALI-188",0,5,1,0,1,1,1],["PALI-189",0,5,1,1,1,1,1],["PALI-190",0,5,1,1,2,1,1],["PALI-191",0,5,1,1,1,1,3],["PALI-192",0,5,1,1,1,1,2],["PALI-193",0,5,1,1,1,0,1],["PALI-194",0,5,1,1,1,0,1],["PALI-195",0,5,1,0,2,1,1],["PALI-196",0,5,1,0,1,1,0],["PALI-197",0,5,1,1,1,0,1],["PALI-198",0,5,1,1,1,2,3],["PALI-199",0,5,2,1,0,1,1],["PALI-200",0,5,2,1,1,0,1],["PALI-201",0,5,2,1,2,1,3],["PALI-202",0,5,2,1,1,4,4],["PALI-203",0,5,2,0,1,2,3],["PALI-204",0,5,2,0,1,1,2],["PALI-205",0,5,2,1,1,3,4],["PALI-206",0,5,2,0,1,2,3],["PALI-207",0,5,2,0,2,1,2],["PALI-208",0,5,2,1,1,2,3],["PALI-209",0,5,2,0,1,1,2],["PALI-210",0,5,2,0,1,1,1],["PALI-211",0,5,2,1,0,1,1],["PALI-212",0,5,2,0,1,2,2],["PALI-213",0,5,2,1,1,1,1],["PALI-214",0,5,2,0,2,1,2],["PALI-215",0,5,2,0,1,1,1],["PALI-216",0,5,2,1,1,2,3],["PALI-217",0,5,2,0,1,1,2],["PALI-218",0,5,2,0,1,1,2],["PALI-219",0,5,2,1,1,1,2],["PALI-220",0,5,2,1,1,1,1],["PALI-221",0,5,2,0,1,1,3],["PALI-222",0,5,2,0,1,1,1],["PALI-223",0,5,2,1,1,0,1],["PALI-224",0,5,2,0,1,1,1],["PALI-225",0,5,2,1,1,1,3],["PALI-226",0,5,2,1,1,0,1],["PALI-227",0,5,2,1,0,2,3],["PALI-228",0,5,2,0,1,1,1],["PALI-229",0,5,2,0,0,1,2],["PALI-230",0,5,2,0,1,1,1],["PALI-231",0,5,2,0,1,0,1],["PALI-232",0,5,2,0,1,1,2],["PALI-233",0,5,2,0,1,0,2],["PALI-234",0,5,2,0,1,1,1],["PALI-235",0,5,2,0,1,1,2],["PALI-236",0,5,2,1,1,1,2],["PALI-237",0,5,2,0,1,0,0],["PALI-238",0,5,2,0,1,1,2],["PALI-239",0,5,2,1,1,2,3],["PALI-240",0,5,2,1,1,1,2],["PALI-241",0,5,2,1,1,1,2],["PALI-242",0,5,2,0,1,1,1],["PALI-243",0,5,2,0,1,1,2],["PALI-244",0,5,2,1,1,1,2],["PALI-245",0,5,2,1,1,1,3],["PALI-246",0,5,2,1,1,1,1],["PALI-247",0,5,2,0,1,1,1],["PALI-248",0,5,1,0,1,1,3],["PALI-249",0,5,2,0,1,1,2],["PALI-250",0,6,1,1,1,2,3],["PALI-251",0,6,1,1,1,2,4],["PALI-252",0,6,1,0,1,1,2],["PALI-253",0,6,1,0,1,1,2],["PALI-254",0,6,1,1,1,0,2],["PALI-255",0,6,1,1,1,0,1],["PALI-256",0,6,1,0,1,1,1],["PALI-257",0,6,1,0,1,3,3],["PALI-258",0,6,1,0,1,0,1],["PALI-259",0,6,1,0,1,1,3],["PALI-260",0,6,1,0,1,0,0],["PALI-261",0,7,2,0,1,4,4],["PALI-262",0,7,2,0,1,4,4],["PALI-263",0,7,2,1,1,4,4],["PALI-264",0,7,2,1,0,4,4],["PALI-265",0,7,2,0,1,4,4],["PALI-266",0,7,2,0,1,4,4],["PALI-267",0,7,2,1,1,4,4],["PALI-268",0,7,2,1,1,4,4],["PALI-269",0,7,2,0,1,4,4],["PALI-270",0,7,2,1,1,4,4],["PALI-271",0,7,2,1,1,4,4],["PALI-272",0,7,2,1,1,4,4],["PALI-273",0,7,2,1,1,4,4],["PALI-274",0,7,2,0,1,4,4],["PALI-275",0,7,2,0,1,4,4],["PALI-276",0,7,2,0,1,4,4],["PALI-277",0,7,2,0,1,4,4],["PALI-278",0,7,2,0,1,4,4],["PALI-279",0,7,2,1,1,4,4],["PALI-280",0,7,2,1,1,4,4],["PALI-281",0,7,2,0,1,4,4],["PALI-282",0,7,2,1,1,4,4],["PALI-283",0,7,2,0,1,4,4],["PALI-284",0,7,2,0,1,4,4],["PALI-285",0,7,2,1,1,4,4],["PALI-286",0,7,2,1,1,4,4],["PALI-287",0,7,2,0,0,4,4],["PALI-288",0,8,1,1,2,2,2],["PALI-289",0,8,1,1,1,2,2],["PALI-290",0,8,1,0,1,0,2],["PALI-291",0,8,1,1,1,1,1],["PALI-292",0,8,1,1,1,0,2],["PALI-293",0,8,1,1,1,0,1],["PALI-294",0,8,1,1,1,0,1],["PALI-295",0,8,1,0,1,0,0],["PALI-296",0,8,1,1,1,0,2],["PALI-297",0,8,1,1,1,1,0],["PALI-298",0,8,1,0,1,3,4],["PALI-299",0,8,1,1,1,1,3],["PALI-300",0,8,1,0,1,1,2],["PALI-301",0,8,1,0,1,0,0],["PALI-302",0,8,1,0,1,0,1],["PALI-303",0,8,1,0,1,0,1],["PALI-304",0,8,1,0,1,1,1],["PALI-305",0,8,1,0,1,1,2],["PALI-306",0,8,1,0,1,0,0],["PALI-307",0,8,1,0,1,1,2],["PALI-308",0,8,1,0,2,1,2],["PALI-309",0,9,0,1,1,1,2],["PALI-310",0,9,0,0,1,1,3],["PALI-311",0,9,0,0,1,1,2],["PALI-312",0,9,0,1,1,0,1],["PALI-313",0,9,0,1,1,1,2],["PALI-314",0,9,0,0,1,1,2],["PALI-315",0,9,0,1,1,3,4],["PALI-316",0,9,0,0,1,1,1],["PALI-317",0,9,0,0,1,0,1],["PALI-318",0,9,0,1,1,0,1],["PALI-319",0,9,0,1,1,1,3],["PALI-320",0,9,0,1,2,1,2],["PALI-321",0,9,0,1,1,2,2],["PALI-322",0,9,0,1,1,0,1],["PALI-323",0,9,0,1,1,1,2],["PALI-324",0,9,0,1,1,0,1],["PALI-325",0,9,0,1,1,1,1],["PALI-326",0,9,0,1,1,1,2],["PALI-327",0,9,0,0,1,2,2],["PALI-328",0,9,1,1,1,2,3],["PALI-329",0,9,1,0,1,0,1],["PALI-330",0,9,1,0,1,1,3],["PALI-331",0,9,1,1,2,1,3],["PALI-332",0,9,1,0,1,0,1],["PALI-333",0,9,1,1,1,1,1],["PALI-334",0,9,1,0,1,0,0],["PALI-335",0,9,1,1,1,3,3],["PALI-336",0,9,1,0,1,1,1],["PALI-337",0,9,1,0,2,1,3],["PALI-338",0,9,1,0,1,1,2],["PALI-339",0,9,1,1,1,1,2],["PALI-340",0,9,1,1,1,0,2],["PALI-341",0,9,1,1,1,0,1],["PALI-342",0,9,1,1,1,3,3],["PALI-343",0,9,1,0,1,1,2],["PALI-344",0,9,1,1,1,1,2],["PALI-345",0,9,1,1,1,0,1],["PALI-346",0,9,1,1,1,1,2],["PALI-347",0,9,1,1,1,0,1],["PALI-348",0,9,1,0,1,0,2],["PALI-349",0,9,1,0,0,1,2],["PALI-350",0,9,1,0,2,2,2],["PALI-351",0,10,1,1,1,0,2],["PALI-352",0,10,1,0,1,1,3],["PALI-353",0,10,1,0,2,1,2],["PALI-354",0,10,1,0,1,0,1],["PALI-355",0,10,1,1,1,3,3],["PALI-356",0,10,1,0,1,1,3],["PALI-357",0,10,1,0,1,1,3],["PALI-358",0,10,1,0,1,1,2],["PALI-359",0,10,1,1,1,0,1],["PALI-360",0,10,1,0,1,1,1],["PALI-361",0,10,1,1,1,1,2],["PALI-362",0,10,1,0,1,0,1],["PALI-363",0,10,1,1,1,0,0],["PALI-364",0,10,1,1,1,1,1],["PALI-365",0,10,1,0,1,0,1],["PALI-366",0,10,1,0,1,1,2],["PALI-367",0,10,1,1,1,0,0],["PALI-368",0,10,1,1,1,1,2],["PALI-369",0,10,1,1,1,0,1],["PALI-370",0,10,1,0,1,0,0],["PALI-371",0,10,1,1,1,0,1],["PALI-372",0,10,1,0,1,1,3],["PALI-373",0,10,1,1,1,0,1],["PALI-374",0,10,1,0,1,0,2],["PALI-375",0,10,1,1,1,0,1],["PALI-376",0,10,1,1,1,0,1],["PALI-377",0,10,1,0,1,0,1],["PALI-378",0,10,1,0,0,0,1],["PALI-379",0,10,1,0,1,0,2],["PALI-380",0,10,1,0,1,0,1],["PALI-381",0,11,1,1,1,1,2],["PALI-382",0,11,1,0,1,0,2],["PALI-383",0,11,1,0,1,2,3],["PALI-384",0,11,1,0,2,1,2],["PALI-385",0,11,1,1,1,0,2],["PALI-386",0,11,1,1,1,1,1],["PALI-387",0,11,1,0,1,1,3],["PALI-388",0,11,1,1,1,0,0],["PALI-389",0,11,1,0,1,2,2],["PALI-390",0,11,1,1,1,0,1],["PALI-391",0,11,1,0,1,1,2],["PALI-392",0,11,1,0,1,0,2],["PALI-393",0,11,1,0,1,1,1],["PALI-394",0,12,1,1,2,4,4],["PALI-395",0,12,1,1,0,3,4],["PALI-396",0,12,1,1,1,3,3],["PALI-397",0,12,1,0,1,1,2],["PALI-398",0,12,1,1,1,0,2],["PALI-399",0,12,1,0,1,3,4],["PALI-400",0,12,1,0,1,2,4],["PALI-401",0,12,1,1,1,3,4],["PALI-402",0,12,1,0,1,1,2],["PALI-403",0,12,1,1,2,0,1],["PALI-404",0,12,1,0,1,1,3],["PALI-405",0,12,1,1,1,4,4],["PALI-406",0,12,1,0,0,4,4],["PALI-407",0,12,1,0,1,0,2],["PALI-408",0,12,1,0,1,3,4],["PALI-409",0,13,0,1,1,2,3],["PALI-410",0,13,0,0,1,1,1],["PALI-411",0,13,0,0,1,1,2],["PALI-412",0,13,0,1,1,0,1],["PALI-413",0,13,1,1,1,4,4],["PALI-414",0,13,1,0,1,0,1],["PALI-415",0,13,1,1,1,1,1],["PALI-416",0,13,1,0,1,1,2],["PALI-417",0,13,1,0,1,1,2],["PALI-418",0,13,0,1,1,1,1],["PALI-419",0,13,0,0,1,4,4],["PALI-420",0,13,0,0,1,0,1],["PALI-421",0,13,0,1,1,1,2],["PALI-422",0,13,0,1,1,1,2],["PALI-423",0,13,0,1,1,1,1],["PALI-424",0,13,0,1,2,1,2],["PALI-425",0,13,0,1,1,1,2],["PALI-426",0,13,0,1,1,1,1],["PALI-427",0,13,0,1,2,1,2],["PALI-428",0,13,0,0,1,1,1],["PALI-429",0,13,0,0,2,0,1],["PALI-430",0,13,0,0,1,0,0],["PALI-431",0,13,1,1,1,1,2],["PALI-432",0,13,1,1,1,3,4],["PALI-433",0,13,1,0,1,1,2],["PALI-434",0,13,1,0,1,1,1],["PALI-435",0,13,1,0,1,1,3],["PALI-436",0,13,1,0,1,0,2],["PALI-437",0,13,1,1,1,0,2],["PALI-438",0,13,1,0,1,0,2],["PALI-439",0,13,1,1,1,4,4],["PALI-440",0,13,1,1,1,0,1],["PALI-441",0,13,1,0,1,1,1],["PALI-442",0,13,1,1,1,0,2],["PALI-443",0,13,1,1,1,1,1],["PALI-444",0,13,1,0,1,1,2],["PALI-445",0,13,1,1,1,0,1],["PALI-446",0,13,1,0,1,4,4],["PALI-447",0,13,1,0,1,1,2],["PALI-448",0,13,0,1,1,0,1],["PALI-449",0,13,0,1,1,0,1],["PALI-450",0,13,0,1,1,1,3],["PALI-451",0,13,0,0,1,1,2],["PALI-452",0,13,0,1,1,0,0],["PALI-453",0,13,0,1,1,1,2],["PALI-454",0,13,0,0,1,1,2],["PALI-455",0,14,2,0,1,4,4],["PALI-456",0,14,2,1,0,3,4],["PALI-457",0,14,2,0,1,3,4],["PALI-458",0,14,2,1,1,4,4],["PALI-459",0,14,2,0,1,3,4],["PALI-460",0,14,2,0,2,1,2],["PALI-461",0,14,2,1,2,2,1],["PALI-462",0,14,2,1,1,4,4],["PALI-463",0,14,2,1,2,3,3],["PALI-464",0,14,2,1,1,2,3],["PALI-465",0,14,2,1,1,3,3],["PALI-466",0,14,2,0,1,3,3],["PALI-467",0,14,2,0,1,1,2],["PALI-468",0,14,2,0,1,1,2],["PALI-469",0,14,2,1,1,3,3],["PALI-470",0,14,2,1,1,4,4],["PALI-471",0,14,2,0,1,3,4],["PALI-472",0,14,2,0,1,4,4],["PALI-473",0,14,2,1,1,4,4],["PALI-474",0,14,2,1,1,2,2],["PALI-475",0,14,2,0,1,1,3],["PALI-476",0,14,2,1,1,4,4],["PALI-477",0,15,2,0,1,1,1],["PALI-478",0,15,2,1,1,1,2],["PALI-479",0,15,2,1,1,1,0],["PALI-480",0,15,2,1,1,1,1],["PALI-481",0,15,2,0,1,1,3],["PALI-482",0,15,2,0,1,1,2],["PALI-483",0,15,2,0,1,1,1],["PALI-484",0,15,2,0,1,1,2],["PALI-485",0,15,2,0,2,1,3],["PALI-486",0,15,2,1,1,1,3],["PALI-487",0,15,2,0,1,2,4],["PALI-488",0,15,2,1,1,3,4],["PALI-489",0,15,2,1,1,3,3],["PALI-490",0,15,2,0,2,0,1],["PALI-491",0,15,1,0,1,3,4],["PALI-492",0,15,1,0,1,1,2],["PALI-493",0,15,1,0,1,1,1],["PALI-494",0,15,1,1,1,1,1],["PALI-495",0,15,1,0,1,2,3],["PALI-496",0,15,1,0,1,1,2],["PALI-497",0,15,1,1,1,1,3],["PALI-498",0,15,1,0,1,1,2],["PALI-499",0,15,2,0,1,1,3],["PALI-500",0,15,2,0,1,1,2],["PALI-501",0,15,2,0,1,0,1],["PALI-502",0,15,2,0,1,1,2],["PALI-503",0,15,2,0,1,1,2],["PALI-504",0,15,2,1,1,1,1],["PALI-505",0,15,2,1,1,0,0],["PALI-506",0,15,2,1,1,3,3],["PALI-507",0,15,2,1,2,2,2],["PALI-508",0,15,2,1,1,1,2],["PALI-509",0,15,2,0,1,1,1],["PALI-510",0,15,2,0,1,1,1],["PALI-511",0,15,2,1,2,0,0],["PALI-512",0,15,2,1,2,1,1],["PALI-513",0,15,2,0,1,0,1],["PALI-514",0,15,1,0,1,0,1],["PALI-515",0,15,1,0,1,1,3],["PALI-516",0,15,1,0,2,1,1],["PALI-517",0,15,1,0,1,0,0],["PALI-518",0,15,1,0,1,3,4],["PALI-519",0,15,1,0,2,3,2],["PALI-520",0,16,0,1,1,3,4],["PALI-521",0,16,0,1,2,0,0],["PALI-522",0,16,0,0,1,0,0],["PALI-523",0,16,0,1,1,1,2],["PALI-524",0,16,0,0,1,1,2],["PALI-525",0,16,1,1,1,1,3],["PALI-526",0,16,1,1,2,1,1],["PALI-527",0,16,1,1,1,1,2],["PALI-528",0,16,1,1,1,1,2],["PALI-529",0,16,1,1,1,0,1],["PALI-530",0,16,1,1,1,1,2],["PALI-531",0,16,1,1,1,1,2],["PALI-532",0,16,1,1,1,1,1],["PALI-533",0,16,1,1,0,1,2],["PALI-534",0,16,1,1,1,0,1],["PALI-535",0,16,1,1,1,1,2],["PALI-536",0,16,2,1,1,1,1],["PALI-537",0,16,2,1,0,1,2],["PALI-538",0,16,2,1,1,1,2],["PALI-539",0,16,2,1,1,0,1],["PALI-540",0,16,2,1,1,1,1],["PALI-541",0,16,2,1,1,1,2],["PALI-542",0,16,2,1,1,1,1],["PALI-543",0,16,2,1,1,1,2],["PALI-544",0,16,2,1,1,0,1],["PALI-545",0,16,2,1,1,1,1],["PALI-546",0,16,2,1,1,0,0],["PALI-547",0,16,2,1,1,0,1],["PALI-548",0,16,1,0,1,2,4],["PALI-549",0,16,1,0,1,3,4],["PALI-550",0,16,1,0,0,1,1],["PALI-551",0,16,1,0,1,2,3],["PALI-552",0,16,1,0,1,1,1],["PALI-553",0,16,1,0,1,0,1],["PALI-554",0,16,1,0,1,1,2],["PALI-555",0,16,1,0,1,0,2],["PALI-556",0,16,1,0,1,2,2],["PALI-557",0,16,1,0,1,3,4],["PALI-558",0,16,1,0,1,2,4],["PALI-559",0,16,1,0,1,2,3],["PALI-560",0,16,2,0,1,1,1],["PALI-561",0,16,2,0,1,1,2],["PALI-562",0,16,2,0,1,1,2],["PALI-563",0,16,2,0,1,1,2],["PALI-564",0,16,2,0,1,1,2],["PALI-565",0,16,2,0,1,0,0],["PALI-566",0,16,2,0,1,1,1],["PALI-567",0,16,2,0,1,2,3],["PALI-568",0,16,2,0,2,3,4],["PALI-569",0,16,2,0,1,1,1],["PALI-570",0,16,2,0,1,1,1],["PALI-571",0,16,2,0,1,1,1],["PALI-572",0,16,2,0,1,0,0],["PALI-573",0,16,2,0,1,0,1],["PALI-574",0,16,2,0,2,1,3],["PALI-575",0,16,2,0,1,1,1],["PALI-576",0,16,2,0,1,1,2],["PALI-577",0,16,1,1,1,1,2],["PALI-578",0,16,2,1,1,1,2],["PS-001",1,17,2,0,1,0,0],["PS-002",1,17,2,1,1,0,1],["PS-003",1,17,2,0,1,0,0],["PS-004",1,17,2,1,1,0,1],["PS-005",1,17,2,0,1,0,1],["PS-006",1,17,2,1,1,0,2],["PS-007",1,17,2,0,1,0,0],["PS-008",1,17,2,1,1,0,1],["PS-009",1,17,2,0,1,0,1],["PS-010",1,17,2,1,1,2,2],["PS-011",1,17,2,0,1,0,1],["PS-012",1,17,2,1,1,0,1],["PS-013",1,17,2,1,1,0,1],["PS-014",1,17,2,0,1,0,1],["PS-015",1,17,2,1,1,0,1],["PS-016",1,17,2,0,1,0,1],["PS-017",1,17,2,1,1,0,1],["PS-018",1,17,2,1,1,0,1],["PS-019",1,17,2,0,1,1,1],["PS-020",1,17,2,0,1,0,1],["PS-021",1,17,2,1,1,0,1],["PS-022",1,17,2,1,1,0,1],["PS-023",1,17,2,1,1,1,3],["PS-024",1,17,2,1,1,0,1],["PS-025",1,17,2,1,1,0,1],["PS-026",1,17,2,1,1,1,2],["PS-027",1,17,2,1,1,1,3],["PS-028",1,17,2,0,1,1,3],["PS-029",1,17,2,1,1,0,0],["PS-030",1,17,2,1,1,1,1],["PS-031",1,17,2,0,1,1,3],["PS-032",1,17,2,1,1,1,3],["PS-033",1,17,2,0,1,0,0],["PS-034",1,17,2,1,1,1,1],["PS-035",1,18,3,1,1,0,1],["PS-036",1,18,3,0,1,0,2],["PS-037",1,18,3,0,1,0,0],["PS-038",1,18,3,0,1,0,0],["PS-039",1,18,3,1,1,0,1],["PS-040",1,18,3,1,1,0,1],["PS-041",1,18,3,0,1,0,1],["PS-042",1,18,3,0,1,0,2],["PS-043",1,18,3,0,1,0,1],["PS-044",1,18,3,0,1,0,1],["PS-045",1,18,3,0,1,0,0],["PS-046",1,18,3,0,1,0,1],["PS-047",1,18,3,0,1,0,1],["PS-048",1,18,3,0,1,0,0],["PS-049",1,18,3,0,1,0,1],["PS-050",1,18,3,1,1,0,1],["PS-051",1,18,3,0,1,0,1],["PS-052",1,18,3,1,1,0,1],["PS-053",1,18,3,0,1,0,1],["PS-054",1,18,3,1,1,0,0],["PS-055",1,18,3,1,1,0,1],["PS-056",1,18,3,0,1,0,0],["PS-057",1,18,3,1,2,0,1],["PS-058",1,18,3,0,2,0,0],["PS-059",1,18,3,1,2,0,0],["PS-060",1,18,3,0,2,0,1],["PS-061",1,19,0,1,2,0,2],["PS-062",1,19,0,0,0,0,2],["PS-063",1,19,0,0,0,0,1],["PS-064",1,19,0,1,0,0,1],["PS-065",1,19,0,1,0,0,1],["PS-066",1,19,0,0,1,0,1],["PS-067",1,19,0,0,1,0,2],["PS-068",1,19,0,0,1,0,1],["PS-069",1,19,0,0,2,0,1],["PS-070",1,19,0,0,1,0,1],["PS-071",1,19,0,1,1,0,1],["PS-072",1,19,0,0,1,0,1],["PS-073",1,19,0,1,1,0,1],["PS-074",1,19,0,0,1,0,1],["PS-075",1,19,0,1,1,0,1],["PS-076",1,19,0,1,1,0,1],["PS-077",1,19,0,0,1,0,1],["PS-078",1,19,0,0,1,0,0],["PS-079",1,19,0,0,1,0,2],["PS-080",1,19,0,1,1,0,1],["PS-081",1,19,0,1,1,0,0],["PS-082",1,20,3,0,1,0,2],["PS-083",1,20,3,1,1,0,1],["PS-084",1,20,3,1,1,0,1],["PS-085",1,20,3,0,1,0,0],["PS-086",1,20,3,0,1,0,0],["PS-087",1,20,3,1,1,0,1],["PS-088",1,20,3,0,1,0,2],["PS-089",1,20,3,1,1,0,1],["PS-090",1,20,3,1,1,0,2],["PS-091",1,20,3,1,1,0,1],["PS-092",1,20,3,0,1,0,1],["PS-093",1,20,3,1,1,0,1],["PS-094",1,20,3,1,1,0,1],["PS-095",1,20,3,1,1,0,2],["PS-096",1,20,3,0,1,0,1],["PS-097",1,20,3,0,1,0,1],["PS-098",1,20,3,0,1,0,1],["PS-099",1,20,3,1,1,0,0],["PS-100",1,20,3,0,1,0,0],["PS-101",1,20,3,1,1,0,0],["PS-102",1,20,3,1,1,0,0],["PS-103",1,20,3,0,1,0,1],["PS-104",1,20,3,0,1,0,1],["PS-105",1,20,3,0,1,0,1],["PS-106",1,20,3,1,1,0,1],["PS-107",1,20,3,1,1,0,1],["PS-108",1,20,3,1,1,0,1],["PS-109",1,20,3,0,1,0,2],["PS-110",1,21,2,0,2,0,2],["PS-111",1,21,2,1,1,0,0],["PS-112",1,21,2,0,1,0,0],["PS-113",1,21,2,0,1,0,1],["PS-114",1,21,2,0,1,0,0],["PS-115",1,21,2,0,1,0,1],["PS-116",1,21,2,0,2,0,2],["PS-117",1,21,2,1,1,0,1],["PS-118",1,21,2,0,1,0,1],["PS-119",1,21,2,0,1,0,1],["PS-120",1,21,2,0,1,0,1],["PS-121",1,21,2,0,1,0,1],["PS-122",1,21,2,1,1,0,1],["PS-123",1,21,2,0,1,0,1],["PS-124",1,21,2,1,1,0,1],["PS-125",1,21,2,1,1,0,1],["PS-126",1,21,2,1,1,0,1],["PS-127",1,21,2,0,1,0,1],["PS-128",1,21,2,0,1,0,2],["PS-129",1,21,2,1,1,0,0],["PS-130",1,21,2,0,1,0,2],["PS-131",1,22,1,1,1,0,2],["PS-132",1,22,1,1,2,0,1],["PS-133",1,22,1,1,0,0,2],["PS-134",1,22,1,0,0,0,1],["PS-135",1,22,1,1,1,0,0],["PS-136",1,22,1,1,1,0,1],["PS-137",1,22,1,0,1,0,1],["PS-138",1,22,1,1,1,0,0],["PS-139",1,22,1,1,1,0,1],["PS-140",1,22,1,1,1,0,1],["PS-141",1,22,1,1,1,0,1],["PS-142",1,22,2,1,0,0,1],["PS-143",1,22,2,1,1,1,2],["PS-144",1,22,2,0,2,0,1],["PS-145",1,22,2,1,1,0,2],["PS-146",1,22,2,1,1,1,1],["PS-147",1,22,2,0,1,1,1],["PS-148",1,22,2,1,1,1,2],["PS-149",1,22,2,1,1,0,1],["PS-150",1,22,2,0,1,0,1],["PS-151",1,22,2,0,1,0,1],["PS-152",1,22,2,0,1,1,2],["PS-153",1,22,2,0,0,1,2],["PS-154",1,22,2,0,1,1,2],["PS-155",1,22,2,1,1,0,1],["PS-156",1,22,2,0,1,1,2],["PS-157",1,22,2,1,2,1,1],["PS-158",1,22,2,1,2,1,1],["PS-159",1,22,2,0,1,1,3],["PS-160",1,22,2,0,1,1,3],["PS-161",1,22,2,1,0,0,1],["PS-162",1,22,2,0,1,0,1],["PS-163",1,22,2,1,0,0,2],["PS-164",1,22,2,0,0,0,1],["PS-165",1,22,2,1,0,0,1],["PS-166",1,22,2,1,0,0,1],["PS-167",1,22,2,0,2,0,1],["PS-168",1,22,2,1,1,0,1],["PS-169",1,22,2,0,1,0,1],["PS-170",1,22,2,1,1,0,2],["PS-171",1,22,2,0,1,0,1],["PS-172",1,22,2,0,1,0,1],["PS-173",1,22,2,1,1,0,1],["PS-174",1,22,2,1,1,0,0],["PS-175",1,22,2,0,1,0,1],["PS-176",1,22,2,0,1,0,0],["PS-177",1,22,2,0,1,0,0],["PS-178",1,22,2,1,1,0,2],["PS-179",1,22,2,0,1,0,1],["PS-180",1,22,2,1,1,0,2],["PS-181",1,22,2,1,0,0,1],["PS-182",1,22,2,0,1,1,2],["PS-183",1,22,2,1,2,1,1],["PS-184",1,22,2,0,1,2,2],["PS-185",1,22,2,1,2,0,1],["PS-186",1,22,2,0,2,1,1],["PS-187",1,22,2,0,2,1,1],["PS-188",1,22,2,0,1,1,3],["PS-189",1,22,2,1,1,1,1],["PS-190",1,22,2,0,1,0,1],["PS-191",1,22,2,1,1,0,1],["PS-192",1,22,2,1,1,1,1],["PS-193",1,22,1,1,1,0,1],["PS-194",1,22,1,1,2,0,1],["PS-195",1,22,1,0,1,0,2],["PS-196",1,22,1,1,1,0,1],["PS-197",1,22,1,0,1,0,1],["PS-198",1,22,1,1,1,0,0],["PS-199",1,22,1,1,1,0,0],["PS-200",1,22,1,1,1,0,2],["PS-201",1,22,1,1,1,0,1],["PS-202",1,22,1,1,1,0,2],["PS-203",1,22,2,0,0,2,3],["PS-204",1,22,2,0,1,1,1],["PS-205",1,22,2,1,1,1,1],["PS-206",1,22,2,0,1,0,1],["PS-207",1,22,2,0,2,1,2],["PS-208",1,22,2,1,1,0,1],["PS-209",1,22,2,0,1,2,3],["PS-210",1,22,2,1,1,1,0],["PS-211",1,22,2,1,1,0,1],["PS-212",1,22,2,0,1,1,2],["PS-213",1,22,2,0,1,0,1],["PS-214",1,22,2,0,0,1,2],["PS-215",1,22,2,1,0,1,3],["PS-216",1,22,2,1,1,0,1],["PS-217",1,22,2,0,1,2,3],["PS-218",1,22,2,0,1,1,3],["PS-219",1,22,2,0,1,1,1],["PS-220",1,22,2,1,1,0,0],["PS-221",1,22,2,1,1,0,1],["PS-222",1,22,2,1,1,0,1],["PS-223",1,22,2,1,2,0,0],["PS-224",1,22,2,0,2,0,1],["PS-225",1,22,2,1,1,0,1],["PS-226",1,22,2,0,1,0,1],["PS-227",1,22,2,0,1,1,2],["PS-228",1,22,2,0,1,3,4],["PS-229",1,22,2,1,1,1,2],["PS-230",1,22,2,0,0,0,0],["PS-231",1,22,2,1,1,0,0],["PS-232",1,22,2,1,1,0,0],["PS-233",1,22,2,0,1,0,1],["PS-234",1,22,2,0,0,1,1],["PS-235",1,22,2,1,1,1,3],["PS-236",1,22,2,0,1,2,3],["PS-237",1,22,2,0,1,0,0],["PS-238",1,22,2,0,1,0,2],["PS-239",1,22,2,1,1,1,3],["PS-240",1,23,1,1,0,0,0],["PS-241",1,23,1,1,1,0,1],["PS-242",1,23,1,1,2,0,2],["PS-243",1,23,1,1,2,0,1],["PS-244",1,23,1,1,1,0,1],["PS-245",1,23,1,1,1,0,0],["PS-246",1,23,1,1,1,0,1],["PS-247",1,23,1,1,1,0,2],["PS-248",1,23,1,1,1,0,1],["PS-249",1,23,1,1,0,0,0],["PS-250",1,23,1,1,1,0,0],["PS-251",1,23,1,1,1,0,1],["PS-252",1,23,1,1,1,0,1],["PS-253",1,23,1,1,1,0,1],["PS-254",1,23,1,0,0,0,0],["PS-255",1,23,1,0,1,0,1],["PS-256",1,23,1,0,1,0,2],["PS-257",1,23,1,0,1,0,0],["PS-258",1,23,1,0,1,0,0],["PS-259",1,23,1,0,1,0,2],["PS-260",1,23,1,0,1,0,1],["PS-261",1,23,2,1,1,0,1],["PS-262",1,23,2,1,1,0,0],["PS-263",1,23,2,1,1,0,1],["PS-264",1,23,2,1,1,0,1],["PS-265",1,23,2,1,1,0,0],["PS-266",1,23,2,1,1,0,0],["PS-267",1,23,2,1,1,0,1],["PS-268",1,23,2,1,1,0,2],["PS-269",1,23,2,1,1,0,0],["PS-270",1,23,2,1,1,0,0],["PS-271",1,23,2,0,0,0,1],["PS-272",1,23,2,0,1,0,1],["PS-273",1,23,2,0,1,0,0],["PS-274",1,23,2,0,2,0,0],["PS-275",1,23,2,0,1,0,1],["PS-276",1,23,2,0,1,0,1],["PS-277",1,23,2,0,1,0,1],["PS-278",1,23,2,0,1,0,2],["PS-279",1,23,2,0,1,0,1],["PS-280",1,23,2,0,1,0,1],["PS-281",1,23,2,0,1,0,1],["PS-282",1,23,2,0,1,0,1],["PS-283",1,23,2,0,1,0,1],["PS-284",1,24,2,1,1,0,1],["PS-285",1,24,2,0,1,0,1],["PS-286",1,24,2,1,1,0,0],["PS-287",1,24,2,1,1,0,1],["PS-288",1,24,2,1,1,0,2],["PS-289",1,24,2,0,1,0,2],["PS-290",1,24,2,1,1,0,1],["PS-291",1,24,2,1,1,0,2],["PS-292",1,24,2,0,1,0,1],["PS-293",1,24,2,1,1,0,0],["PS-294",1,24,2,0,1,0,2],["PS-295",1,25,0,0,1,0,0],["PS-296",1,25,0,0,1,1,2],["PS-297",1,25,0,1,1,0,0],["PS-298",1,25,0,0,1,1,1],["PS-299",1,25,0,1,1,1,3],["PS-300",1,25,0,1,1,0,1],["PS-301",1,25,0,1,1,1,3],["PS-302",1,25,0,1,1,0,1],["PS-303",1,25,0,0,1,0,1],["PS-304",1,25,0,1,1,0,0],["PS-305",1,25,0,0,1,2,2],["PS-306",1,25,1,1,1,1,1],["PS-307",1,25,1,1,1,0,1],["PS-308",1,25,1,1,1,0,1],["PS-309",1,25,1,0,1,2,3],["PS-310",1,25,1,1,1,1,3],["PS-311",1,25,1,1,1,1,0],["PS-312",1,25,1,1,1,0,0],["PS-313",1,25,1,1,1,0,2],["PS-314",1,25,1,0,1,0,0],["PS-315",1,25,1,1,1,1,1],["PS-316",1,25,1,0,1,0,1],["PS-317",1,25,1,0,1,1,2],["PS-318",1,25,1,1,1,1,2],["PS-319",1,25,1,0,1,0,1],["PS-320",1,25,1,1,1,1,2],["PS-321",1,25,1,0,1,0,1],["PS-322",1,25,1,0,1,1,2],["PS-323",1,25,1,1,1,0,1],["PS-324",1,25,1,1,1,0,1],["PS-325",1,25,1,0,1,0,1],["PS-326",1,25,1,0,1,0,1],["PS-327",1,25,1,0,1,1,2],["PS-328",1,25,1,0,1,0,1],["PS-329",1,25,1,0,1,2,2],["PS-330",1,25,1,1,1,3,3],["PS-331",1,25,1,0,1,0,1],["PS-332",1,25,1,1,1,0,0],["PS-333",1,25,1,0,1,0,1],["PS-334",1,25,1,0,1,1,1],["PS-335",1,25,1,1,1,2,4],["PS-336",1,25,1,0,1,0,0],["PS-337",1,25,1,1,1,1,2],["PS-338",1,25,1,1,1,3,4],["PS-339",1,25,2,1,0,1,1],["PS-340",1,25,2,0,1,2,3],["PS-341",1,25,2,1,1,2,2],["PS-342",1,25,2,0,1,0,1],["PS-343",1,25,2,0,1,0,2],["PS-344",1,25,2,1,1,1,2],["PS-345",1,25,2,0,1,1,3],["PS-346",1,26,1,0,0,0,1],["PS-347",1,26,1,0,1,1,1],["PS-348",1,26,1,1,1,0,0],["PS-349",1,26,1,1,1,1,1],["PS-350",1,26,1,0,1,1,2],["PS-351",1,26,1,1,0,0,2],["PS-352",1,26,1,0,1,1,1],["PS-353",1,26,1,1,1,0,1],["PS-354",1,26,1,1,1,0,2],["PS-355",1,26,1,0,1,1,2],["PS-356",1,26,2,0,0,2,4],["PS-357",1,26,2,1,1,0,0],["PS-358",1,26,2,0,1,1,2],["PS-359",1,26,2,1,1,1,1],["PS-360",1,26,2,0,1,1,2],["PS-361",1,26,2,0,0,0,0],["PS-362",1,26,2,1,1,1,3],["PS-363",1,26,2,1,1,1,2],["PS-364",1,26,2,1,1,1,1],["PS-365",1,26,2,1,1,0,1],["PS-366",1,26,0,0,1,1,1],["PS-367",1,26,0,0,2,2,3],["PS-368",1,26,0,1,1,1,2],["PS-369",1,26,0,1,1,1,2],["PS-370",1,26,0,0,1,1,2],["PS-371",1,26,0,1,1,1,2],["PS-372",1,26,0,1,1,1,2],["PS-373",1,26,0,0,0,0,1],["PS-374",1,26,0,0,1,0,2],["PS-375",1,26,0,1,1,1,2],["PS-376",1,26,0,0,0,1,2],["PS-377",1,26,0,0,1,1,2],["PS-378",1,26,0,0,1,0,1],["PS-379",1,26,0,1,1,0,1],["PS-380",1,26,0,0,1,1,1],["PS-381",1,26,0,0,1,1,2],["PS-382",1,26,0,0,1,1,3],["PS-383",1,26,0,1,1,1,2],["PS-384",1,26,0,0,1,1,2],["PS-385",1,27,2,0,1,0,1],["PS-386",1,27,2,0,1,0,1],["PS-387",1,27,2,0,1,0,1],["PS-388",1,27,2,1,1,0,1],["PS-389",1,27,2,1,1,0,1],["PS-390",1,27,2,1,1,0,1],["PS-391",1,27,2,1,1,0,1],["PS-392",1,27,2,1,1,0,2],["PS-393",1,27,2,0,1,0,2],["PS-394",1,27,2,0,1,0,0],["PS-395",1,27,2,0,1,0,0],["PS-396",1,27,2,0,2,0,1],["PS-397",1,27,2,1,1,0,1],["PS-398",1,27,2,1,1,0,0],["PS-399",1,27,2,1,1,0,1],["PS-400",1,27,2,1,1,0,0],["PS-401",1,27,2,1,1,0,1],["PS-402",1,27,2,0,1,0,0],["PS-403",1,27,2,1,1,0,1],["PS-404",1,27,2,0,1,0,2],["PS-405",1,27,2,1,1,0,0],["PS-406",1,27,2,1,1,0,1],["PS-407",1,27,2,1,1,0,1],["PS-408",1,27,2,1,1,0,1],["PS-409",1,27,2,1,1,0,1],["PS-410",1,27,2,1,1,0,2],["PS-411",1,27,2,1,1,0,1],["PS-412",1,27,2,1,1,0,2],["PS-413",1,27,2,0,1,0,1],["PS-414",1,27,2,0,1,0,1],["PS-415",1,27,2,0,1,0,0],["PS-416",1,27,2,0,1,0,1],["PS-417",1,27,2,0,2,0,1],["PS-418",1,27,2,1,1,0,1],["PS-419",1,28,2,1,0,1,2],["PS-420",1,28,2,1,0,0,1],["PS-421",1,28,2,1,0,0,1],["PS-422",1,28,2,1,2,0,2],["PS-423",1,28,2,1,1,0,2],["PS-424",1,28,2,1,2,0,1],["PS-425",1,28,2,1,1,0,0],["PS-426",1,28,2,1,1,0,1],["PS-427",1,28,2,1,1,0,1],["PS-428",1,28,2,1,1,1,2],["PS-429",1,28,2,1,0,1,3],["PS-430",1,28,2,0,1,0,1],["PS-431",1,28,2,0,1,0,1],["PS-432",1,28,2,0,1,1,2],["PS-433",1,28,2,0,1,0,1],["PS-434",1,28,2,0,1,0,1],["PS-435",1,28,2,0,0,0,1],["KB-001",2,29,2,1,2,3,4],["KB-002",2,29,2,1,2,0,1],["KB-003",2,29,2,1,1,0,2],["KB-004",2,29,2,1,1,0,1],["KB-005",2,29,2,1,2,0,1],["KB-006",2,29,2,1,1,0,1],["KB-007",2,29,2,1,1,0,2],["KB-008",2,29,2,1,1,0,1],["KB-009",2,29,2,1,1,0,2],["KB-010",2,29,2,1,1,0,1],["KB-011",2,29,2,1,1,0,1],["KB-012",2,29,2,1,1,0,0],["KB-013",2,29,2,1,1,0,1],["KB-014",2,29,2,1,1,0,1],["KB-015",2,29,2,1,1,0,1],["KB-016",2,29,2,1,1,0,0],["KB-017",2,29,2,1,1,0,1],["KB-018",2,29,2,1,1,0,2],["KB-019",2,29,2,1,1,0,1],["KB-020",2,29,2,1,1,0,2],["KB-021",2,29,2,1,1,2,2],["KB-022",2,29,2,1,1,0,1],["KB-023",2,29,2,1,1,0,1],["KB-024",2,29,2,1,0,0,0],["KB-025",2,29,2,1,1,0,1],["KB-026",2,29,2,1,1,0,1],["KB-027",2,29,2,1,1,0,2],["KB-028",2,29,2,1,1,0,2],["KB-029",2,29,2,1,1,0,1],["KB-030",2,29,2,1,1,0,1],["KB-031",2,29,2,1,1,0,1],["KB-032",2,29,2,1,1,2,3],["KB-033",2,29,2,1,2,0,1],["KB-034",2,29,2,1,1,0,0],["KB-035",2,29,2,1,1,0,1],["KB-036",2,29,2,1,1,0,1],["KB-037",2,29,2,1,1,0,1],["KB-038",2,29,2,1,1,0,0],["KB-039",2,29,2,1,1,0,1],["KB-040",2,29,2,1,1,0,1],["KB-041",2,29,2,1,1,0,1],["KB-042",2,29,2,1,1,0,0],["KB-043",2,29,2,1,1,0,0],["KB-044",2,29,2,1,1,0,1],["KB-045",2,29,2,1,1,0,2],["KB-046",2,29,2,1,1,0,1],["KB-047",2,29,2,1,1,0,1],["KB-048",2,29,2,1,1,0,1],["KB-049",2,29,2,1,1,0,1],["KB-050",2,29,2,1,1,2,4],["KB-051",2,29,2,1,1,0,0],["KB-052",2,29,2,1,1,0,1],["KB-053",2,29,2,1,1,2,3],["KB-054",2,29,2,1,1,0,2],["KB-055",2,29,2,1,1,0,2],["KB-056",2,29,2,1,1,0,0],["KB-057",2,29,2,1,1,0,0],["KB-058",2,29,2,1,1,0,1],["KB-059",2,29,2,1,1,1,3],["KB-060",2,29,2,1,0,0,0],["KB-061",2,29,2,1,1,0,1],["KB-062",2,29,2,0,1,0,1],["KB-063",2,29,2,0,2,0,0],["KB-064",2,29,2,0,2,0,1],["KB-065",2,29,2,0,2,0,1],["KB-066",2,29,2,0,2,0,1],["KB-067",2,29,2,0,2,0,1],["KB-068",2,29,2,0,2,0,1],["KB-069",2,29,2,0,1,0,1],["KB-070",2,29,2,0,1,0,2],["KB-071",2,29,2,0,1,0,0],["KB-072",2,29,2,0,1,0,0],["KB-073",2,29,2,0,1,0,1],["KB-074",2,29,2,0,1,0,0],["KB-075",2,29,2,0,1,0,1],["KB-076",2,29,2,0,1,0,1],["KB-077",2,29,2,0,1,0,0],["KB-078",2,29,2,0,1,0,1],["KB-079",2,29,2,0,1,1,2],["KB-080",2,29,2,0,1,0,1],["KB-081",2,29,2,0,1,0,2],["KB-082",2,29,2,0,1,0,1],["KB-083",2,29,2,0,2,0,1],["KB-084",2,29,2,0,1,0,2],["KB-085",2,29,2,0,1,0,1],["KB-086",2,29,2,0,2,2,2],["KB-087",2,29,2,0,1,2,3],["KB-088",2,29,2,0,1,0,1],["KB-089",2,29,2,0,1,0,1],["KB-090",2,29,2,0,1,0,1],["KB-091",2,29,2,0,1,0,0],["KB-092",2,29,2,0,1,1,1],["KB-093",2,29,2,0,1,0,0],["KB-094",2,29,2,0,1,0,1],["KB-095",2,29,2,0,1,0,1],["KB-096",2,29,2,0,2,0,1],["KB-097",2,29,2,0,1,0,1],["KB-098",2,29,2,0,1,0,2],["KB-099",2,29,2,0,1,1,2],["KB-100",2,29,2,0,1,0,1],["KB-101",2,29,2,0,1,0,1],["KB-102",2,29,2,0,1,0,0],["KB-103",2,29,2,0,1,1,1],["KB-104",2,29,2,0,1,0,1],["KB-105",2,29,2,0,1,0,2],["KB-106",2,29,2,0,1,0,1],["KB-107",2,29,2,0,1,0,0],["KB-108",2,29,2,0,1,1,0],["KB-109",2,29,2,0,1,0,0],["KB-110",2,30,2,1,2,0,1],["KB-111",2,30,2,1,1,0,1],["KB-112",2,30,2,1,2,0,0],["KB-113",2,30,2,1,1,0,1],["KB-114",2,30,2,1,2,1,3],["KB-115",2,30,2,1,2,0,2],["KB-116",2,30,2,1,0,0,2],["KB-117",2,30,2,1,0,0,1],["KB-118",2,30,2,1,0,0,1],["KB-119",2,30,2,1,0,0,2],["KB-120",2,30,2,1,0,0,1],["KB-121",2,30,2,1,0,0,2],["KB-122",2,30,2,1,0,0,1],["KB-123",2,30,2,1,0,0,0],["KB-124",2,30,2,1,1,0,1],["KB-125",2,30,2,1,1,0,0],["KB-126",2,30,2,1,1,0,1],["KB-127",2,30,2,1,1,0,1],["KB-128",2,30,2,1,1,0,1],["KB-129",2,30,2,1,1,0,2],["KB-130",2,30,2,1,1,1,1],["KB-131",2,30,2,1,1,0,0],["KB-132",2,30,2,1,1,0,1],["KB-133",2,30,2,1,1,0,1],["KB-134",2,30,2,1,1,0,1],["KB-135",2,30,2,1,1,0,0],["KB-136",2,30,2,1,1,0,1],["KB-137",2,30,2,1,1,0,1],["KB-138",2,30,2,1,1,0,1],["KB-139",2,30,2,1,1,0,1],["KB-140",2,30,2,1,1,0,1],["KB-141",2,30,2,1,1,0,1],["KB-142",2,30,2,1,1,0,2],["KB-143",2,30,2,1,0,0,1],["KB-144",2,30,2,1,1,0,1],["KB-145",2,30,2,1,2,0,1],["KB-146",2,30,2,1,1,0,1],["KB-147",2,30,2,1,2,0,0],["KB-148",2,30,2,1,1,0,1],["KB-149",2,30,2,1,1,0,1],["KB-150",2,30,2,1,1,0,1],["KB-151",2,30,2,1,1,0,1],["KB-152",2,30,2,1,1,0,1],["KB-153",2,30,2,1,1,0,1],["KB-154",2,30,2,1,1,0,0],["KB-155",2,30,2,1,1,0,1],["KB-156",2,30,2,1,1,0,1],["KB-157",2,30,2,1,1,0,2],["KB-158",2,30,2,1,1,0,1],["KB-159",2,30,2,1,1,0,1],["KB-160",2,30,2,1,1,0,1],["KB-161",2,30,2,1,1,0,2],["KB-162",2,30,2,1,1,0,1],["KB-163",2,30,2,1,1,0,0],["KB-164",2,30,2,1,1,0,0],["KB-165",2,30,2,1,2,1,1],["KB-166",2,30,2,1,1,0,0],["KB-167",2,30,2,1,1,1,3],["KB-168",2,30,2,1,0,0,1],["KB-169",2,30,2,1,1,0,2],["KB-170",2,30,2,1,1,0,0],["KB-171",2,30,2,1,1,1,2],["KB-172",2,30,2,1,1,0,2],["KB-173",2,30,2,1,1,0,2],["KB-174",2,30,2,1,1,0,0],["KB-175",2,30,2,1,1,0,2],["KB-176",2,30,2,1,1,0,0],["KB-177",2,30,2,1,1,0,1],["KB-178",2,30,2,1,1,1,2],["KB-179",2,30,2,1,1,0,1],["KB-180",2,30,2,1,1,0,1],["KB-181",2,30,2,1,1,2,2],["KB-182",2,30,2,1,1,0,2],["KB-183",2,30,2,1,1,1,1],["KB-184",2,30,2,1,1,0,1],["KB-185",2,30,2,1,1,0,2],["KB-186",2,30,2,1,1,0,0],["KB-187",2,30,2,1,1,1,2],["KB-188",2,30,2,1,0,1,1],["KB-189",2,30,2,1,0,0,1],["KB-190",2,30,2,1,0,0,1],["KB-191",2,30,2,1,0,0,1],["KB-192",2,30,2,1,0,0,2],["KB-193",2,30,2,1,1,0,1],["KB-194",2,30,2,1,1,0,1],["KB-195",2,30,2,1,0,0,1],["KB-196",2,30,2,1,0,0,1],["KB-197",2,30,2,1,0,0,0],["KB-198",2,30,2,1,0,0,1],["KB-199",2,30,2,1,0,0,1],["KB-200",2,30,2,1,0,0,1],["KB-201",2,30,2,1,0,0,1],["KB-202",2,30,2,1,0,0,1],["KB-203",2,30,2,1,0,0,0],["KB-204",2,30,2,1,0,0,2],["KB-205",2,30,2,1,0,0,1],["KB-206",2,30,2,1,0,0,2],["KB-207",2,30,2,1,0,0,2],["KB-208",2,30,2,1,0,0,1],["KB-209",2,30,2,1,0,0,2],["KB-210",2,30,2,1,0,0,0],["KB-211",2,30,2,1,0,0,1],["KB-212",2,30,2,1,0,0,0],["KB-213",2,30,2,1,0,0,0],["KB-214",2,30,2,1,0,0,2],["KB-215",2,30,2,1,0,0,1],["KB-216",2,30,2,1,0,0,1],["KB-217",2,30,2,1,0,0,1],["KB-218",2,30,2,1,1,0,2],["KB-219",2,30,2,1,1,0,1],["KB-220",2,30,2,1,1,0,0],["KB-221",2,30,2,0,2,0,1],["KB-222",2,30,2,0,2,1,3],["KB-223",2,30,2,0,2,0,1],["KB-224",2,30,2,0,1,0,1],["KB-225",2,30,2,0,2,0,0],["KB-226",2,30,2,0,2,0,1],["KB-227",2,30,2,0,0,0,1],["KB-228",2,30,2,0,0,1,3],["KB-229",2,30,2,0,1,0,0],["KB-230",2,30,2,0,1,2,3],["KB-231",2,30,2,0,1,0,1],["KB-232",2,30,2,0,1,0,1],["KB-233",2,30,2,0,1,0,0],["KB-234",2,30,2,0,0,0,1],["KB-235",2,30,2,0,0,0,1],["KB-236",2,30,2,0,0,0,2],["KB-237",2,30,2,0,1,0,0],["KB-238",2,30,2,0,1,0,1],["KB-239",2,30,2,0,1,0,1],["KB-240",2,30,2,0,1,0,0],["KB-241",2,30,2,0,1,0,2],["KB-242",2,30,2,0,1,0,1],["KB-243",2,30,2,0,1,1,1],["KB-244",2,30,2,0,1,0,1],["KB-245",2,30,2,0,0,0,1],["KB-246",2,30,2,0,1,0,2],["KB-247",2,30,2,0,1,0,1],["KB-248",2,30,2,0,0,1,3],["KB-249",2,30,2,0,1,0,2],["KB-250",2,30,2,0,1,1,3],["KB-251",2,30,2,0,1,0,0],["KB-252",2,30,2,0,2,0,1],["KB-253",2,30,2,0,1,1,3],["KB-254",2,30,2,0,2,0,1],["KB-255",2,30,2,0,1,0,1],["KB-256",2,30,2,0,1,0,1],["KB-257",2,30,2,0,1,0,1],["KB-258",2,30,2,0,1,1,2],["KB-259",2,30,2,0,1,0,1],["KB-260",2,30,2,0,1,1,2],["KB-261",2,30,2,0,1,3,3],["KB-262",2,30,2,0,1,0,0],["KB-263",2,30,2,0,1,0,0],["KB-264",2,30,2,0,1,0,1],["KB-265",2,30,2,0,1,0,1],["KB-266",2,30,2,0,1,1,2],["KB-267",2,30,2,0,1,0,1],["KB-268",2,30,2,0,1,0,2],["KB-269",2,30,2,0,1,0,0],["KB-270",2,30,2,0,1,1,2],["KB-271",2,30,2,0,1,0,2],["KB-272",2,30,2,0,1,0,1],["KB-273",2,30,2,0,0,0,0],["KB-274",2,30,2,0,1,1,2],["KB-275",2,30,2,0,1,1,2],["KB-276",2,30,2,0,1,0,2],["KB-277",2,30,2,0,1,0,1],["KB-278",2,30,2,0,1,0,1],["KB-279",2,30,2,0,1,0,1],["KB-280",2,30,2,0,1,0,1],["KB-281",2,30,2,0,1,0,1],["KB-282",2,30,2,0,1,0,2],["KB-283",2,30,2,0,1,0,0],["KB-284",2,30,2,0,1,0,1],["KB-285",2,30,2,0,1,1,2],["KB-286",2,30,2,0,1,0,0],["KB-287",2,30,2,0,1,0,2],["KB-288",2,30,2,0,1,0,1],["KB-289",2,30,2,0,1,0,1],["KB-290",2,30,2,0,1,0,2],["KB-291",2,30,2,0,1,2,2],["KB-292",2,30,2,0,1,1,2],["KB-293",2,30,2,0,0,0,1],["KB-294",2,30,2,0,0,0,1],["KB-295",2,30,2,0,1,0,1],["KB-296",2,30,2,0,1,0,1],["KB-297",2,30,2,0,0,0,0],["KB-298",2,30,2,0,0,1,3],["KB-299",2,30,2,0,0,0,1],["KB-300",2,30,2,0,0,2,4],["KB-301",2,30,2,0,0,0,0],["KB-302",2,30,2,0,0,1,2],["KB-303",2,30,2,0,0,0,1],["KB-304",2,30,2,0,0,0,0],["KB-305",2,30,2,0,0,0,0],["KB-306",2,30,2,0,0,1,3],["KB-307",2,30,2,0,0,0,1],["KB-308",2,30,2,0,0,0,0],["KB-309",2,30,2,0,0,0,1],["KB-310",2,30,2,0,0,1,2],["KB-311",2,30,2,0,0,0,1],["KB-312",2,30,2,0,0,0,2],["KB-313",2,30,2,0,0,0,1],["KB-314",2,30,2,0,0,0,1],["KB-315",2,30,2,0,0,0,1],["KB-316",2,30,2,0,0,0,1],["KB-317",2,30,2,0,0,0,2],["KB-318",2,30,2,0,0,0,2],["KB-319",2,30,2,0,0,1,1],["KB-320",2,30,2,0,0,0,2],["KB-321",2,30,2,0,0,3,4],["KB-322",2,30,2,0,0,0,1],["KB-323",2,30,2,0,0,0,1],["KB-324",2,30,2,0,1,1,2],["KB-325",2,30,2,0,1,0,1],["KB-326",2,30,2,0,1,0,2]]};
+
+    const LEVELS = [
+      { id: 0, short: 'L0', name: 'Level 0', color: '#dbe6f0', textOnFill: '#102e50' },
+      { id: 1, short: 'L1', name: 'Level 1', color: '#9ec2dc', textOnFill: '#102e50' },
+      { id: 2, short: 'L2', name: 'Level 2', color: '#4d94be', textOnFill: '#FFFFFF' },
+      { id: 3, short: 'L3', name: 'Level 3', color: '#0874aa', textOnFill: '#FFFFFF' },
+      { id: 4, short: 'L4', name: 'Level 4', color: '#102e50', textOnFill: '#FFFFFF' }
+    ];
+    const levelById = Object.fromEntries(LEVELS.map(l => [l.id, l]));
+
+    const ALL_CHILDREN = RAW_DATA.rows.map(r => {
+      const kab = RAW_DATA.kabs[r[1]];
+      const sek = RAW_DATA.schools[r[2]];
+      return {
+        code: r[0],
+        kabIdx: r[1],
+        kabId: kab.id,
+        kabupaten: kab.name,
+        sekIdx: r[2],
+        sekolah: sek.name,
+        kelasIdx: r[3],
+        kelas: RAW_DATA.kelasGroups[r[3]],
+        gender: RAW_DATA.genders[r[4]],
+        ses: RAW_DATA.sesList[r[5]],
+        t1: r[6],
+        t2: r[7],
+        diff: r[7] - r[6]
+      };
+    });
+
+    // =========================================================================
+    // 2. State & Aggregation Helpers
+    // =========================================================================
+    const state = {
+      kabId: 'all',
+      sekIdx: 'all',
+      gender: 'all',
+      ses: 'all',
+      kelasIdx: 'all',
+      displayMode: 'pct',     // 'pct' | 'count'
+      g1Dim: 'kabupaten',     // 'kabupaten' | 'sekolah' | 'gender' | 'ses' | 'kelas'
+      threshold: 1,           // 1 ('L0|L1'), 2 ('L1|L2'), 3 ('L2|L3')
+      g4Filter: 'all',        // 'all' | 'up' | 'stay0' | 'stay1' | 'stay24' | 'down' | 'prioritas'
+      g4Limit: 60
+    };
+
+    const fmtNum = (val, dec = 1) => String(Number(val.toFixed(dec))).replace('.', ',');
+    const fmtPct = (count, total) => total ? `${fmtNum((count / total) * 100, 1)}%` : '0%';
+
+    function getFilteredChildren(overrides = {}) {
+      const kab = overrides.kabId !== undefined ? overrides.kabId : state.kabId;
+      const sek = overrides.sekIdx !== undefined ? overrides.sekIdx : state.sekIdx;
+      const gen = overrides.gender !== undefined ? overrides.gender : state.gender;
+      const ses = overrides.ses !== undefined ? overrides.ses : state.ses;
+      const kel = overrides.kelasIdx !== undefined ? overrides.kelasIdx : state.kelasIdx;
+
+      return ALL_CHILDREN.filter(c => {
+        if (kab !== 'all' && c.kabId !== kab) return false;
+        if (sek !== 'all' && c.sekIdx !== Number(sek)) return false;
+        if (gen !== 'all' && c.gender !== gen) return false;
+        if (ses !== 'all' && c.ses !== ses) return false;
+        if (kel !== 'all' && c.kelasIdx !== Number(kel)) return false;
+        return true;
+      });
+    }
+
+    function computeStats(children, thresh = state.threshold) {
+      const n = children.length;
+      const t1 = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+      const t2 = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0 };
+      const flowMap = new Map();
+      let up = 0, stay0 = 0, stay1 = 0, stay24 = 0, down = 0;
+      let sumT1 = 0, sumT2 = 0;
+
+      for (const c of children) {
+        t1[c.t1]++;
+        t2[c.t2]++;
+        sumT1 += c.t1;
+        sumT2 += c.t2;
+        const key = `${c.t1}-${c.t2}`;
+        flowMap.set(key, (flowMap.get(key) || 0) + 1);
+
+        if (c.diff > 0) up++;
+        else if (c.diff < 0) down++;
+        else if (c.t1 === 0) stay0++;
+        else if (c.t1 === 1) stay1++;
+        else stay24++;
+      }
+
+      const flows = [];
+      for (const [key, count] of flowMap.entries()) {
+        const [from, to] = key.split('-').map(Number);
+        flows.push({ from, to, count });
+      }
+
+      const meanT1 = n ? sumT1 / n : 0;
+      const meanT2 = n ? sumT2 / n : 0;
+
+      const reachCount = (counts, minLvl) => {
+        let s = 0;
+        for (let lv = minLvl; lv <= 4; lv++) s += counts[lv];
+        return s;
+      };
+
+      const t1Reach = reachCount(t1, thresh);
+      const t2Reach = reachCount(t2, thresh);
+      const t1ReachPct = n ? (t1Reach / n) * 100 : 0;
+      const t2ReachPct = n ? (t2Reach / n) * 100 : 0;
+
+      const t1Ge1 = reachCount(t1, 1);
+      const t2Ge1 = reachCount(t2, 1);
+      const t1Ge2 = reachCount(t1, 2);
+      const t2Ge2 = reachCount(t2, 2);
+
+      return {
+        n, t1, t2, flows,
+        meanT1, meanT2, deltaMean: meanT2 - meanT1,
+        t1Reach, t2Reach, t1ReachPct, t2ReachPct,
+        deltaReachPct: t2ReachPct - t1ReachPct,
+        deltaReachCount: t2Reach - t1Reach,
+        t1Ge1, t2Ge1, t1Ge2, t2Ge2,
+        up, stay0, stay1, stay24, down,
+        priorityCount: stay0 + down
+      };
+    }
+
+    // =========================================================================
+    // 3. Render Controls & KPI Strip
+    // =========================================================================
+    function renderControls() {
+      const kabSel = document.getElementById('filter-kab');
+      kabSel.innerHTML = `<option value="all">Semua Kabupaten (3)</option>` +
+        RAW_DATA.kabs.map(k => `<option value="${k.id}">${k.name}</option>`).join('');
+      kabSel.value = state.kabId;
+
+      const kabIdxActive = state.kabId === 'all'
+        ? null
+        : RAW_DATA.kabs.findIndex(k => k.id === state.kabId);
+
+      const availableSchools = RAW_DATA.schools
+        .map((s, idx) => ({ ...s, idx }))
+        .filter(s => kabIdxActive === null || s.kabIdx === kabIdxActive);
+
+      if (state.sekIdx !== 'all' && !availableSchools.some(s => s.idx === Number(state.sekIdx))) {
+        state.sekIdx = 'all';
+      }
+
+      const sekSel = document.getElementById('filter-sek');
+      sekSel.innerHTML = `<option value="all">Semua Sekolah (${availableSchools.length})</option>` +
+        availableSchools.map(s => `<option value="${s.idx}">${s.name}</option>`).join('');
+      sekSel.value = String(state.sekIdx);
+
+      document.getElementById('filter-gender').value = state.gender;
+      document.getElementById('filter-ses').value = state.ses;
+
+      const kelSel = document.getElementById('filter-kelas');
+      kelSel.innerHTML = `<option value="all">Semua Kelas</option>` +
+        RAW_DATA.kelasGroups.map((k, idx) => `<option value="${idx}">${k}</option>`).join('');
+      kelSel.value = String(state.kelasIdx);
+
+      const scoped = getFilteredChildren();
+      document.getElementById('active-scope-meta').textContent = `N = ${scoped.length.toLocaleString('id-ID')} anak`;
+
+      const hasFilter = state.kabId !== 'all' || state.sekIdx !== 'all' || state.gender !== 'all' || state.ses !== 'all' || state.kelasIdx !== 'all';
+      document.getElementById('btn-reset-filters').disabled = !hasFilter;
+
+      document.getElementById('mode-pct').setAttribute('aria-pressed', String(state.displayMode === 'pct'));
+      document.getElementById('mode-count').setAttribute('aria-pressed', String(state.displayMode === 'count'));
+    }
+
+    function renderKPIs(stats) {
+      const { n, meanT1, meanT2, deltaMean, up, t1, t2, t1Ge1, t2Ge1, t1Ge2, t2Ge2 } = stats;
+      if (n === 0) {
+        ['kpi-mean-main', 'kpi-up-main', 'kpi-l1-main', 'kpi-l2-main'].forEach(id => {
+          document.getElementById(id).textContent = '0';
+        });
+        ['kpi-mean-sub', 'kpi-up-sub', 'kpi-l1-sub', 'kpi-l2-sub'].forEach(id => {
+          document.getElementById(id).textContent = 'Tidak ada data pada filter ini';
+        });
+        return;
+      }
+
+      document.getElementById('kpi-mean-main').textContent = `${fmtNum(meanT1, 2)} → ${fmtNum(meanT2, 2)}`;
+      document.getElementById('kpi-mean-sub').textContent = `+${fmtNum(deltaMean, 2)} level rata-rata`;
+
+      if (state.displayMode === 'pct') {
+        document.getElementById('kpi-up-main').textContent = fmtPct(up, n);
+        document.getElementById('kpi-up-sub').textContent = `${up} dari ${n} anak naik ≥ 1 level`;
+
+        const p1a = (t1Ge1 / n) * 100, p1b = (t2Ge1 / n) * 100;
+        document.getElementById('kpi-l1-main').textContent = `${fmtNum(p1a, 1)}% → ${fmtNum(p1b, 1)}%`;
+        document.getElementById('kpi-l1-sub').textContent = `+${fmtNum(p1b - p1a, 1)} poin · L0 turun ${t1[0]} → ${t2[0]}`;
+
+        const p2a = (t1Ge2 / n) * 100, p2b = (t2Ge2 / n) * 100;
+        document.getElementById('kpi-l2-main').textContent = `${fmtNum(p2a, 1)}% → ${fmtNum(p2b, 1)}%`;
+        document.getElementById('kpi-l2-sub').textContent = `+${fmtNum(p2b - p2a, 1)} poin (${t1Ge2} → ${t2Ge2} anak)`;
+      } else {
+        document.getElementById('kpi-up-main').textContent = `${up} dari ${n} anak`;
+        document.getElementById('kpi-up-sub').textContent = `${fmtPct(up, n)} naik ≥ 1 level`;
+
+        document.getElementById('kpi-l1-main').textContent = `${t1Ge1} → ${t2Ge1} anak`;
+        document.getElementById('kpi-l1-sub').textContent = `Berkurang ${t1[0] - t2[0]} anak di Level 0`;
+
+        document.getElementById('kpi-l2-main').textContent = `${t1Ge2} → ${t2Ge2} anak`;
+        document.getElementById('kpi-l2-sub').textContent = `+${t2Ge2 - t1Ge2} anak mencapai ≥ Level 2`;
+      }
+    }
+
+    // =========================================================================
+    // 4. Grafik 1: Diverging Stacked Bar (Level 0-4, Dynamic Threshold)
+    // =========================================================================
+    function renderDivergingChart(scopedChildren, overallStats) {
+      const dimGroup = document.getElementById('g1-dim-group');
+      dimGroup.innerHTML = '';
+      const dims = [
+        { id: 'kabupaten', label: 'Kabupaten' },
+        { id: 'sekolah', label: 'Sekolah' },
+        { id: 'gender', label: 'Gender' },
+        { id: 'ses', label: 'SES' },
+        { id: 'kelas', label: 'Kelas' }
+      ];
+      for (const d of dims) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-seg px-2.5 py-1 text-xs rounded-sm text-[var(--muted-foreground)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]';
+        btn.setAttribute('aria-pressed', String(state.g1Dim === d.id));
+        btn.textContent = d.label;
+        btn.addEventListener('click', () => {
+          state.g1Dim = d.id;
+          renderDivergingChart(scopedChildren, overallStats);
+        });
+        dimGroup.appendChild(btn);
+      }
+
+      const threshGroup = document.getElementById('g1-thresh-group');
+      threshGroup.innerHTML = '';
+      const thresholds = [
+        { val: 1, label: 'L0 | L1' },
+        { val: 2, label: 'L1 | L2' },
+        { val: 3, label: 'L2 | L3' }
+      ];
+      for (const t of thresholds) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-seg px-2.5 py-1 text-xs rounded-sm text-[var(--muted-foreground)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]';
+        btn.setAttribute('aria-pressed', String(state.threshold === t.val));
+        btn.textContent = t.label;
+        btn.addEventListener('click', () => {
+          state.threshold = t.val;
+          renderAll();
+        });
+        threshGroup.appendChild(btn);
+      }
+
+      const schoolNoteEl = document.getElementById('g1-school-note');
+      let catRows = [];
+      let showingTop10Schools = false;
+
+      if (state.g1Dim === 'kabupaten') {
+        catRows = RAW_DATA.kabs.map(k => {
+          const kids = scopedChildren.filter(c => c.kabId === k.id);
+          return { id: k.id, filterKey: 'kabId', label: k.name, stats: computeStats(kids) };
+        }).filter(r => r.stats.n > 0);
+      } else if (state.g1Dim === 'sekolah') {
+        const allSekRows = RAW_DATA.schools.map((s, idx) => {
+          const kids = scopedChildren.filter(c => c.sekIdx === idx);
+          return { id: String(idx), filterKey: 'sekIdx', label: s.name, stats: computeStats(kids) };
+        }).filter(r => r.stats.n > 0);
+
+        if (state.kabId === 'all' && allSekRows.length > 10) {
+          showingTop10Schools = true;
+          // Select 10 largest schools by participant count, then sort ALPHABETICALLY (no school ranking!)
+          const top10 = [...allSekRows].sort((a, b) => b.stats.n - a.stats.n).slice(0, 10);
+          catRows = top10.sort((a, b) => a.label.localeCompare(b.label, 'id'));
+        } else {
+          catRows = allSekRows.sort((a, b) => a.label.localeCompare(b.label, 'id'));
+        }
+      } else if (state.g1Dim === 'gender') {
+        catRows = RAW_DATA.genders.map(g => ({
+          id: g, filterKey: 'gender', label: g,
+          stats: computeStats(scopedChildren.filter(c => c.gender === g))
+        })).filter(r => r.stats.n > 0);
+      } else if (state.g1Dim === 'ses') {
+        catRows = ['Menengah Atas', 'Menengah Bawah', 'Bawah'].map(s => ({
+          id: s, filterKey: 'ses', label: `SES ${s}`,
+          stats: computeStats(scopedChildren.filter(c => c.ses === s))
+        })).filter(r => r.stats.n > 0);
+      } else {
+        catRows = RAW_DATA.kelasGroups.map((k, idx) => ({
+          id: String(idx), filterKey: 'kelasIdx', label: k,
+          stats: computeStats(scopedChildren.filter(c => c.kelasIdx === idx))
+        })).filter(r => r.stats.n > 0);
+      }
+
+      schoolNoteEl.hidden = !showingTop10Schools;
+
+      // Takeaway title
+      const th = state.threshold;
+      if (overallStats.n === 0) {
+        document.getElementById('g1-title').textContent = 'Tidak ada data yang sesuai kombinasi filter.';
+      } else {
+        document.getElementById('g1-title').textContent =
+          `Jangkauan ≥ Level ${th} naik dari ${fmtNum(overallStats.t1ReachPct, 1)}% menjadi ${fmtNum(overallStats.t2ReachPct, 1)}% (+${fmtNum(overallStats.deltaReachPct, 1)} poin)`;
+      }
+
+      const rows = [
+        { id: 'all', label: 'Cakupan Aktif', isSummary: true, stats: overallStats },
+        ...catRows
+      ];
+
+      const svg = document.getElementById('diverging-svg');
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}, text = '') => {
+        const node = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+        if (text) node.textContent = text;
+        return node;
+      };
+      svg.innerHTML = '';
+
+      if (overallStats.n === 0) {
+        svg.setAttribute('viewBox', '0 0 860 110');
+        svg.appendChild(el('text', { x: 430, y: 60, 'text-anchor': 'middle', fill: 'var(--muted-foreground)', 'font-size': '13' }, 'Tidak ada data pada filter ini. Klik Reset untuk melihat seluruh komunitas.'));
+        return;
+      }
+
+      const rowStep = 54;
+      const topY = 40;
+      const gridBottom = topY + rows.length * rowStep + 10;
+      const svgH = gridBottom + 24;
+      svg.setAttribute('viewBox', `0 0 860 ${svgH}`);
+
+      const labelX = 10;
+      const axisX = 468;
+      const scale = 2.45; // 100% = 245px -> [223 .. 713]
+      const summaryX = 732;
+
+      const leftHeaderText = th === 1 ? '← Level 0' : `← Level 0–${th - 1}`;
+      svg.appendChild(el('text', { x: axisX - 10, y: 18, 'text-anchor': 'end', fill: 'var(--muted-foreground)', 'font-size': '12', 'font-weight': '600' }, leftHeaderText));
+      svg.appendChild(el('text', { x: axisX, y: 18, 'text-anchor': 'middle', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '700' }, `L${th - 1} | L${th}`));
+      svg.appendChild(el('text', { x: axisX + 10, y: 18, 'text-anchor': 'start', fill: 'var(--muted-foreground)', 'font-size': '12', 'font-weight': '600' }, `Mencapai ≥ Level ${th} →`));
+      svg.appendChild(el('text', { x: summaryX, y: 18, 'text-anchor': 'start', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '600' }, `≥L${th} T2 · Rata²`));
+
+      for (const t of [-75, -50, -25, 25, 50, 75]) {
+        const tx = axisX + t * scale;
+        svg.appendChild(el('line', { x1: tx, y1: 28, x2: tx, y2: gridBottom, stroke: 'var(--card-border)', 'stroke-width': '1', 'stroke-dasharray': '2,3' }));
+        svg.appendChild(el('text', { x: tx, y: gridBottom + 15, 'text-anchor': 'middle', fill: 'var(--muted-foreground)', 'font-size': '12' }, `${Math.abs(t)}%`));
+      }
+
+      const g1DetailText = document.getElementById('g1-detail-text');
+      const g1DetailDot = document.getElementById('g1-detail-dot');
+      const formatDetail = (r) => {
+        const s = r.stats;
+        const smallWarn = s.n < 10 ? ' <em>(catatan: n kecil)</em>' : '';
+        return `<strong>${r.label} (n = ${s.n})${smallWarn}:</strong> T1 [L0:${s.t1[0]}, L1:${s.t1[1]}, L2:${s.t1[2]}, L3:${s.t1[3]}, L4:${s.t1[4]}] &rarr; T2 [L0:${s.t2[0]}, L1:${s.t2[1]}, L2:${s.t2[2]}, L3:${s.t2[3]}, L4:${s.t2[4]}].`;
+      };
+      g1DetailText.innerHTML = formatDetail(rows[0]);
+      g1DetailDot.style.background = '#102e50';
+
+      rows.forEach((row, idx) => {
+        const extraGap = row.isSummary ? 0 : 8;
+        const baseY = topY + idx * rowStep + extraGap;
+        const s = row.stats;
+
+        if (idx === 1) {
+          svg.appendChild(el('line', { x1: labelX, y1: baseY - 10, x2: 848, y2: baseY - 10, stroke: 'var(--border)', 'stroke-width': '1' }));
+        }
+
+        const isActiveRow = !row.isSummary && String(state[row.filterKey]) === String(row.id);
+        const rowG = el('g', {
+          class: 'pisa-row',
+          tabindex: '0',
+          role: 'button',
+          'aria-label': `${row.label} (n=${s.n}): jangkauan minimal Level ${th} pada Tahap 1 ${fmtPct(s.t1Reach, s.n)}, Tahap 2 ${fmtPct(s.t2Reach, s.n)}`
+        });
+
+        if (isActiveRow) {
+          rowG.appendChild(el('rect', { x: 4, y: baseY - 4, width: 852, height: 46, rx: 4, fill: 'var(--primary)', opacity: '0.08' }));
+        }
+
+        const displayName = row.label.length > 26 ? row.label.slice(0, 24) + '…' : row.label;
+        rowG.appendChild(el('text', {
+          x: labelX, y: baseY + 16, fill: 'var(--foreground)',
+          'font-size': '12', 'font-weight': (row.isSummary || isActiveRow) ? '700' : '600'
+        }, displayName));
+
+        const subStr = s.n < 10 ? `n = ${s.n} (n kecil)` : `n = ${s.n}`;
+        rowG.appendChild(el('text', {
+          x: labelX, y: baseY + 32, fill: s.n < 10 ? '#df632f' : 'var(--muted-foreground)', 'font-size': '12'
+        }, subStr));
+
+        const stages = [
+          { counts: s.t1, y: baseY + 2, h: 13, opacity: 0.62, showLabels: false },
+          { counts: s.t2, y: baseY + 18, h: 21, opacity: 1, showLabels: true }
+        ];
+
+        for (const st of stages) {
+          // Left of axis: levels from (th - 1) down to 0
+          let leftCursor = axisX;
+          for (let lvId = th - 1; lvId >= 0; lvId--) {
+            const pct = (st.counts[lvId] / s.n) * 100;
+            const w = pct * scale;
+            if (w <= 0) continue;
+            leftCursor -= w;
+            const lv = levelById[lvId];
+            rowG.appendChild(el('rect', {
+              x: leftCursor, y: st.y, width: Math.max(w - 0.5, 1), height: st.h,
+              fill: lv.color, opacity: st.opacity, rx: 1.5
+            }));
+            if (st.showLabels && pct >= 11) {
+              const txt = state.displayMode === 'pct' ? `${Math.round(pct)}%` : `${st.counts[lvId]}`;
+              rowG.appendChild(el('text', {
+                x: leftCursor + w / 2, y: st.y + st.h / 2 + 4,
+                'text-anchor': 'middle', fill: lv.textOnFill, 'font-size': '12', 'font-weight': '600'
+              }, txt));
+            }
+          }
+
+          // Right of axis: levels from th up to 4
+          let rightCursor = axisX;
+          for (let lvId = th; lvId <= 4; lvId++) {
+            const pct = (st.counts[lvId] / s.n) * 100;
+            const w = pct * scale;
+            if (w <= 0) continue;
+            const lv = levelById[lvId];
+            rowG.appendChild(el('rect', {
+              x: rightCursor, y: st.y, width: Math.max(w - 0.5, 1), height: st.h,
+              fill: lv.color, opacity: st.opacity, rx: 1.5
+            }));
+            if (st.showLabels && pct >= 11) {
+              const txt = state.displayMode === 'pct' ? `${Math.round(pct)}%` : `${st.counts[lvId]}`;
+              rowG.appendChild(el('text', {
+                x: rightCursor + w / 2, y: st.y + st.h / 2 + 4,
+                'text-anchor': 'middle', fill: lv.textOnFill, 'font-size': '12', 'font-weight': '600'
+              }, txt));
+            }
+            rightCursor += w;
+          }
+        }
+
+        const reachMain = state.displayMode === 'pct'
+          ? `${fmtNum(s.t2ReachPct, 1)}%`
+          : `${s.t2Reach}/${s.n}`;
+        const subRight = `Δ +${fmtNum(s.deltaReachPct, 1)} · μ ${fmtNum(s.meanT2, 2)}`;
+
+        rowG.appendChild(el('text', { x: summaryX, y: baseY + 17, fill: 'var(--foreground)', 'font-size': '12.5', 'font-weight': '700' }, reachMain));
+        rowG.appendChild(el('text', { x: summaryX, y: baseY + 34, fill: '#0874aa', 'font-size': '12', 'font-weight': '600' }, subRight));
+
+        const onHover = () => {
+          g1DetailText.innerHTML = formatDetail(row);
+          g1DetailDot.style.background = '#0874aa';
+        };
+        const onLeave = () => {
+          g1DetailText.innerHTML = formatDetail(rows[0]);
+          g1DetailDot.style.background = '#102e50';
+        };
+        const onClick = () => {
+          if (row.isSummary) return;
+          const cur = String(state[row.filterKey]);
+          state[row.filterKey] = cur === String(row.id) ? 'all' : row.id;
+          if (row.filterKey === 'kabId') state.sekIdx = 'all';
+          if (row.filterKey === 'sekIdx' && state.sekIdx !== 'all') {
+            const sekObj = RAW_DATA.schools[Number(state.sekIdx)];
+            if (sekObj) state.kabId = RAW_DATA.kabs[sekObj.kabIdx].id;
+          }
+          renderAll();
+        };
+
+        rowG.addEventListener('mouseenter', onHover);
+        rowG.addEventListener('focus', onHover);
+        rowG.addEventListener('mouseleave', onLeave);
+        rowG.addEventListener('blur', onLeave);
+        rowG.addEventListener('click', onClick);
+        rowG.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            onClick();
+          }
+        });
+
+        svg.appendChild(rowG);
+      });
+
+      svg.appendChild(el('line', { x1: axisX, y1: 24, x2: axisX, y2: gridBottom, stroke: 'var(--foreground)', 'stroke-width': '1.75', 'stroke-dasharray': '4,3' }));
+      svg.appendChild(el('text', { x: axisX, y: gridBottom + 15, 'text-anchor': 'middle', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '700' }, '0%'));
+    }
+
+    // =========================================================================
+    // 5. Grafik 2: Sankey Alur Perpindahan Individu (Level 0-4)
+    // =========================================================================
+    function renderSankey(stats) {
+      document.getElementById('g2-title').textContent = stats.n > 0
+        ? `${stats.up} dari ${stats.n} anak (${fmtPct(stats.up, stats.n)}) naik level pada cakupan ini`
+        : 'Tidak ada data untuk ditampilkan';
+
+      const svg = document.getElementById('sankey-svg');
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}, text = '') => {
+        const node = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+        if (text) node.textContent = text;
+        return node;
+      };
+      svg.innerHTML = '';
+
+      const g2Text = document.getElementById('g2-detail-text');
+      const g2Dot = document.getElementById('g2-detail-dot');
+      if (stats.n === 0) {
+        g2Text.textContent = 'Ubah atau reset filter untuk melihat alur perpindahan anak.';
+        return;
+      }
+
+      const order = [4, 3, 2, 1, 0];
+      const yTop = 34;
+      const gap = 10;
+      const totalBarHeight = 208;
+      const pxPerChild = totalBarHeight / stats.n;
+      const leftBarX = 122;
+      const rightBarX = 422;
+      const barW = 16;
+
+      const leftPos = {};
+      const rightPos = {};
+      let cy = yTop;
+      for (const id of order) {
+        const h = Math.max(stats.t1[id] * pxPerChild, stats.t1[id] > 0 ? 4 : 0);
+        leftPos[id] = { y: cy, h, offset: 0 };
+        cy += h + gap;
+      }
+      cy = yTop;
+      for (const id of order) {
+        const h = Math.max(stats.t2[id] * pxPerChild, stats.t2[id] > 0 ? 4 : 0);
+        rightPos[id] = { y: cy, h, offset: 0 };
+        cy += h + gap;
+      }
+
+      svg.appendChild(el('text', { x: leftBarX + barW, y: 18, 'text-anchor': 'end', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '700' }, 'Tahap 1 (Aktual)'));
+      svg.appendChild(el('text', { x: rightBarX, y: 18, 'text-anchor': 'start', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '700' }, 'Tahap 2 (Simulasi)'));
+
+      const totalStay = stats.stay0 + stats.stay1 + stats.stay24;
+      const defaultHtml = `<strong>Ringkasan alur:</strong> ${stats.up} anak naik level, ${totalStay} anak tetap (${stats.stay0} di Level 0), dan ${stats.down} anak turun level. Arahkan kursor ke pita untuk rincian.`;
+      const setG2 = (html, col) => { g2Text.innerHTML = html; g2Dot.style.background = col; };
+      setG2(defaultHtml, '#0874aa');
+
+      const orderedFlows = [...stats.flows].sort((a, b) => (b.from - a.from) || (b.to - a.to));
+      const ribbonEls = [];
+      const ribbonGroup = el('g');
+      svg.appendChild(ribbonGroup);
+
+      for (const f of orderedFlows) {
+        const hL = (f.count / Math.max(stats.t1[f.from], 1)) * leftPos[f.from].h;
+        const hR = (f.count / Math.max(stats.t2[f.to], 1)) * rightPos[f.to].h;
+        const y0 = leftPos[f.from].y + leftPos[f.from].offset;
+        const y1 = rightPos[f.to].y + rightPos[f.to].offset;
+        leftPos[f.from].offset += hL;
+        rightPos[f.to].offset += hR;
+
+        const x0 = leftBarX + barW;
+        const x1 = rightBarX;
+        const midX = (x0 + x1) / 2;
+        const d = `M ${x0} ${y0} C ${midX} ${y0}, ${midX} ${y1}, ${x1} ${y1} L ${x1} ${y1 + hR} C ${midX} ${y1 + hR}, ${midX} ${y0 + hL}, ${x0} ${y0 + hL} Z`;
+
+        const diff = f.to - f.from;
+        const targetColor = diff < 0 ? '#a8281c' : levelById[f.to].color;
+        const baseOpacity = diff > 0 ? 0.52 : (diff === 0 ? 0.25 : 0.62);
+
+        const path = el('path', {
+          d, fill: targetColor, opacity: baseOpacity, class: 'sankey-ribbon',
+          tabindex: '0', role: 'button',
+          'aria-label': `${f.count} anak dari Level ${f.from} ke Level ${f.to}`
+        });
+        path.dataset.baseOpacity = String(baseOpacity);
+        path.dataset.from = String(f.from);
+        path.dataset.to = String(f.to);
+
+        const highlight = () => {
+          ribbonEls.forEach(r => r.setAttribute('opacity', r === path ? '0.88' : '0.09'));
+          let note = '';
+          if (diff > 0) note = `<strong>naik ${diff} level</strong>`;
+          else if (diff < 0) note = `<strong>turun ${Math.abs(diff)} level</strong> (perlu dicek ulang)`;
+          else if (f.from === 4) note = `<strong>konsisten di Level 4</strong>`;
+          else if (f.from === 0) note = `<strong>masih bertahan di Level 0</strong> (prioritas pendampingan)`;
+          else note = `<strong>tetap di Level ${f.from}</strong>`;
+          setG2(`<strong>${f.count} anak (${fmtPct(f.count, stats.n)})</strong> dari Level ${f.from} &rarr; Level ${f.to}: ${note}.`, targetColor);
+        };
+        const reset = () => {
+          ribbonEls.forEach(r => r.setAttribute('opacity', r.dataset.baseOpacity));
+          setG2(defaultHtml, '#0874aa');
+        };
+
+        path.addEventListener('mouseenter', highlight);
+        path.addEventListener('focus', highlight);
+        path.addEventListener('click', highlight);
+        path.addEventListener('mouseleave', reset);
+        path.addEventListener('blur', reset);
+        ribbonGroup.appendChild(path);
+        ribbonEls.push(path);
+      }
+
+      // Synced dashed threshold line between (threshold) and (threshold - 1)
+      const th = state.threshold;
+      const leftThreshY = leftPos[th].y + leftPos[th].h + gap / 2;
+      const rightThreshY = rightPos[th].y + rightPos[th].h + gap / 2;
+      svg.appendChild(el('line', {
+        x1: 20, y1: leftThreshY, x2: 540, y2: rightThreshY,
+        stroke: '#f2af3e', 'stroke-width': '1.75', 'stroke-dasharray': '5,3'
+      }));
+      svg.appendChild(el('text', {
+        x: (leftBarX + barW + rightBarX) / 2, y: (leftThreshY + rightThreshY) / 2 - 5,
+        'text-anchor': 'middle', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '700'
+      }, `Acuan L${th - 1} | L${th}`));
+
+      for (const id of order) {
+        const lv = levelById[id];
+        const lp = leftPos[id];
+        const rp = rightPos[id];
+        const reset = () => {
+          ribbonEls.forEach(r => r.setAttribute('opacity', r.dataset.baseOpacity));
+          setG2(defaultHtml, '#0874aa');
+        };
+
+        if (stats.t1[id] > 0) {
+          const lRect = el('rect', { x: leftBarX, y: lp.y, width: barW, height: lp.h, rx: 2, fill: lv.color, stroke: id === 0 ? '#9ec2dc' : 'none', class: 'sankey-node', tabindex: '0' });
+          const onL = () => {
+            ribbonEls.forEach(r => r.setAttribute('opacity', r.dataset.from === String(id) ? '0.85' : '0.09'));
+            const movedUp = stats.flows.filter(f => f.from === id && f.to > id).reduce((s, f) => s + f.count, 0);
+            setG2(`<strong>Tahap 1 ${lv.name}:</strong> ${stats.t1[id]} anak (${fmtPct(stats.t1[id], stats.n)}). Sebanyak ${movedUp} anak naik ke level lebih tinggi di Tahap 2.`, lv.color);
+          };
+          lRect.addEventListener('mouseenter', onL);
+          lRect.addEventListener('focus', onL);
+          lRect.addEventListener('mouseleave', reset);
+          lRect.addEventListener('blur', reset);
+          svg.appendChild(lRect);
+        }
+
+        const lLabel = state.displayMode === 'pct' ? `${lv.short} · ${fmtPct(stats.t1[id], stats.n)}` : `${lv.short} · ${stats.t1[id]}`;
+        svg.appendChild(el('text', { x: leftBarX - 8, y: lp.y + lp.h / 2 + 4, 'text-anchor': 'end', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '600' }, lLabel));
+
+        if (stats.t2[id] > 0) {
+          const rRect = el('rect', { x: rightBarX, y: rp.y, width: barW, height: rp.h, rx: 2, fill: lv.color, stroke: id === 0 ? '#9ec2dc' : 'none', class: 'sankey-node', tabindex: '0' });
+          const onR = () => {
+            ribbonEls.forEach(r => r.setAttribute('opacity', r.dataset.to === String(id) ? '0.85' : '0.09'));
+            const diffC = stats.t2[id] - stats.t1[id];
+            const txt = diffC > 0 ? `bertambah ${diffC} anak` : (diffC < 0 ? `berkurang ${Math.abs(diffC)} anak` : 'tetap');
+            setG2(`<strong>Tahap 2 ${lv.name}:</strong> ${stats.t2[id]} anak (${fmtPct(stats.t2[id], stats.n)}), ${txt} dibanding Tahap 1.`, lv.color);
+          };
+          rRect.addEventListener('mouseenter', onR);
+          rRect.addEventListener('focus', onR);
+          rRect.addEventListener('mouseleave', reset);
+          rRect.addEventListener('blur', reset);
+          svg.appendChild(rRect);
+        }
+
+        const rLabel = state.displayMode === 'pct' ? `${lv.short} · ${fmtPct(stats.t2[id], stats.n)}` : `${lv.short} · ${stats.t2[id]}`;
+        svg.appendChild(el('text', { x: rightBarX + barW + 8, y: rp.y + rp.h / 2 + 4, 'text-anchor': 'start', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '600' }, rLabel));
+      }
+    }
+
+    // =========================================================================
+    // 6. Grafik 3: Equity Dumbbell Chart (Synced to Threshold)
+    // =========================================================================
+    function renderEquityChart() {
+      const th = state.threshold;
+      document.getElementById('g3-equity-sub').innerHTML =
+        `Persentase anak yang mencapai <strong>&ge; Level ${th}</strong> pada Tahap 1 (&#9675;) ke Tahap 2 (&#9679;) menurut gender, SES, dan wilayah/sekolah.`;
+
+      const svg = document.getElementById('equity-svg');
+      const ns = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs = {}, text = '') => {
+        const node = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+        if (text) node.textContent = text;
+        return node;
+      };
+      svg.innerHTML = '';
+
+      const baseScope = getFilteredChildren();
+      const genderRows = RAW_DATA.genders.map(g => ({
+        label: g,
+        stats: computeStats(baseScope.filter(c => c.gender === g)),
+        color: '#0874aa'
+      })).filter(r => r.stats.n > 0);
+
+      const sesRows = ['Menengah Atas', 'Menengah Bawah', 'Bawah'].map(s => ({
+        label: `SES ${s}`,
+        stats: computeStats(baseScope.filter(c => c.ses === s)),
+        color: s === 'Bawah' ? '#df632f' : (s === 'Menengah Bawah' ? '#f2af3e' : '#102e50')
+      })).filter(r => r.stats.n > 0);
+
+      const geoScope = getFilteredChildren({ kabId: state.kabId, sekIdx: 'all' });
+      let geoRows = [];
+      if (state.kabId === 'all') {
+        geoRows = RAW_DATA.kabs.map(k => ({
+          label: k.name,
+          stats: computeStats(geoScope.filter(c => c.kabId === k.id)),
+          color: '#102e50'
+        })).filter(r => r.stats.n > 0);
+      } else {
+        const kabIdx = RAW_DATA.kabs.findIndex(k => k.id === state.kabId);
+        // Up to 6 schools alphabetically in chosen kabupaten
+        geoRows = RAW_DATA.schools
+          .map((s, idx) => ({ ...s, idx }))
+          .filter(s => s.kabIdx === kabIdx)
+          .slice(0, 6)
+          .map(s => ({
+            label: s.name,
+            stats: computeStats(geoScope.filter(c => c.sekIdx === s.idx)),
+            color: '#102e50'
+          })).filter(r => r.stats.n > 0);
+      }
+
+      const sesAtas = sesRows.find(r => r.label === 'SES Menengah Atas');
+      const sesBawah = sesRows.find(r => r.label === 'SES Bawah');
+      if (sesAtas && sesBawah) {
+        const g1 = sesAtas.stats.t1ReachPct - sesBawah.stats.t1ReachPct;
+        const g2 = sesAtas.stats.t2ReachPct - sesBawah.stats.t2ReachPct;
+        const dirWord = Math.abs(g2) < Math.abs(g1) ? 'menyempit' : 'berubah';
+        document.getElementById('g3-equity-title').textContent =
+          `Selisih SES (Menengah Atas vs Bawah) pada ≥ Level ${th} ${dirWord} dari ${fmtNum(g1, 1)} menjadi ${fmtNum(g2, 1)} poin`;
+      } else {
+        document.getElementById('g3-equity-title').textContent =
+          `Pergeseran jangkauan ≥ Level ${th} antar-subkelompok`;
+      }
+
+      const sections = [
+        { title: 'GENDER', items: genderRows },
+        { title: 'STATUS SOSIAL EKONOMI (SES)', items: sesRows },
+        { title: state.kabId === 'all' ? 'KABUPATEN' : 'SEKOLAH (ALFABETIS, MAKS. 6)', items: geoRows }
+      ].filter(sec => sec.items.length > 0);
+
+      let y = 22;
+      const plotLeft = 175;
+      const plotRight = 440;
+      const plotWidth = plotRight - plotLeft;
+      const xAt = (pct) => plotLeft + (pct / 100) * plotWidth;
+
+      const rowPositions = [];
+      for (const sec of sections) {
+        rowPositions.push({ type: 'header', title: sec.title, y });
+        y += 16;
+        for (const item of sec.items) {
+          rowPositions.push({ type: 'item', item, y });
+          y += 24;
+        }
+        y += 6;
+      }
+      const axisBottom = Math.max(y + 2, 120);
+      svg.setAttribute('viewBox', `0 0 540 ${axisBottom + 24}`);
+
+      for (const tick of [0, 25, 50, 75, 100]) {
+        const tx = xAt(tick);
+        svg.appendChild(el('line', {
+          x1: tx, y1: 14, x2: tx, y2: axisBottom,
+          stroke: tick === 50 ? 'var(--border)' : 'var(--card-border)',
+          'stroke-width': tick === 50 ? '1.25' : '1',
+          'stroke-dasharray': tick === 50 ? '4,3' : '2,3'
+        }));
+        svg.appendChild(el('text', {
+          x: tx, y: axisBottom + 16, 'text-anchor': 'middle',
+          fill: tick === 50 ? 'var(--foreground)' : 'var(--muted-foreground)',
+          'font-size': '12', 'font-weight': tick === 50 ? '600' : '400'
+        }, `${tick}%`));
+      }
+
+      const eqText = document.getElementById('g3-equity-text');
+      const eqDot = document.getElementById('g3-equity-dot');
+      const defaultEq = 'Arahkan kursor ke salah satu baris untuk melihat rincian jumlah & persentase tiap kelompok.';
+      eqText.textContent = defaultEq;
+      eqDot.style.background = '#102e50';
+
+      for (const rp of rowPositions) {
+        if (rp.type === 'header') {
+          svg.appendChild(el('text', {
+            x: 6, y: rp.y + 4, fill: 'var(--muted-foreground)',
+            'font-size': '12', 'font-weight': '700', 'letter-spacing': '0.03em'
+          }, rp.title));
+          continue;
+        }
+
+        const { item, y: ry } = rp;
+        const s = item.stats;
+        const x1 = xAt(s.t1ReachPct);
+        const x2 = xAt(s.t2ReachPct);
+        const col = item.color;
+
+        const g = el('g', {
+          class: 'equity-row',
+          tabindex: '0',
+          role: 'button',
+          'aria-label': `${item.label} (n=${s.n}): minimal Level ${th} naik dari ${fmtNum(s.t1ReachPct, 1)}% ke ${fmtNum(s.t2ReachPct, 1)}%`
+        });
+
+        const shortLabel = item.label.length > 18 ? item.label.slice(0, 16) + '…' : item.label;
+        g.appendChild(el('text', {
+          x: plotLeft - 8, y: ry + 4, 'text-anchor': 'end',
+          fill: s.n < 10 ? '#df632f' : 'var(--foreground)', 'font-size': '12', 'font-weight': '600'
+        }, `${shortLabel} (${s.n})`));
+
+        const dir = x2 >= x1 ? 1 : -1;
+        if (Math.abs(x2 - x1) > 6) {
+          g.appendChild(el('line', { x1: x1 + dir * 4, y1: ry, x2: x2 - dir * 6, y2: ry, stroke: col, 'stroke-width': '2.5' }));
+          const tip = x2 - dir * 4;
+          g.appendChild(el('polygon', { points: `${tip},${ry} ${tip - dir * 5.5},${ry - 3.5} ${tip - dir * 5.5},${ry + 3.5}`, fill: col }));
+        }
+
+        g.appendChild(el('circle', { cx: x1, cy: ry, r: 4.2, fill: 'var(--card)', stroke: col, 'stroke-width': '2' }));
+        g.appendChild(el('circle', { cx: x2, cy: ry, r: 5, fill: col }));
+
+        const readout = `${fmtNum(s.t2ReachPct, 0)}% (${s.deltaReachPct >= 0 ? '+' : ''}${fmtNum(s.deltaReachPct, 1)})`;
+        g.appendChild(el('text', { x: 452, y: ry + 4, 'text-anchor': 'start', fill: 'var(--foreground)', 'font-size': '12', 'font-weight': '600' }, readout));
+
+        const onShow = () => {
+          const caveat = s.n < 10 ? ' · <em>n kecil (&lt;10), baca hati-hati</em>' : '';
+          eqText.innerHTML = `<strong>${item.label} (n = ${s.n}${caveat}):</strong> Jangkauan &ge; Level ${th} berubah dari <strong>${s.t1Reach} (${fmtNum(s.t1ReachPct, 1)}%)</strong> ke <strong>${s.t2Reach} (${fmtNum(s.t2ReachPct, 1)}%)</strong> (${s.deltaReachPct >= 0 ? '+' : ''}${fmtNum(s.deltaReachPct, 1)} poin).`;
+          eqDot.style.background = col;
+        };
+        const onReset = () => { eqText.textContent = defaultEq; eqDot.style.background = '#102e50'; };
+
+        g.addEventListener('mouseenter', onShow);
+        g.addEventListener('focus', onShow);
+        g.addEventListener('mouseleave', onReset);
+        g.addEventListener('blur', onReset);
+        svg.appendChild(g);
+      }
+    }
+
+    // =========================================================================
+    // 7. Grafik 4: Individual Paired Trajectory List (L0-L4, Paginated)
+    // =========================================================================
+    function renderTrajectory(scopedChildren, stats) {
+      document.getElementById('g4-title').textContent =
+        `Jejak capaian ${scopedChildren.length.toLocaleString('id-ID')} siswa dari Tahap 1 ke Tahap 2`;
+
+      const filterGroup = document.getElementById('g4-filter-group');
+      filterGroup.innerHTML = '';
+
+      const filterOpts = [
+        { id: 'all', label: `Semua (${stats.n})` },
+        { id: 'up', label: `Naik Level (${stats.up})` },
+        { id: 'stay0', label: `Tetap di L0 (${stats.stay0})` },
+        { id: 'stay1', label: `Tetap di L1 (${stats.stay1})` },
+        { id: 'stay24', label: `Tetap L2–L4 (${stats.stay24})` },
+        { id: 'down', label: `Turun (${stats.down})` }
+      ];
+
+      for (const opt of filterOpts) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-filter px-2.5 py-1 text-xs rounded-t-sm text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer focus-visible:outline-2 focus-visible:outline-[var(--primary)]';
+        btn.setAttribute('aria-pressed', String(state.g4Filter === opt.id));
+        btn.textContent = opt.label;
+        btn.addEventListener('click', () => {
+          state.g4Filter = opt.id;
+          state.g4Limit = 60;
+          renderTrajectory(scopedChildren, stats);
+        });
+        filterGroup.appendChild(btn);
+      }
+
+      document.getElementById('g4-priority-banner').hidden = state.g4Filter !== 'prioritas';
+
+      const filtered = scopedChildren.filter(c => {
+        if (state.g4Filter === 'up') return c.diff > 0;
+        if (state.g4Filter === 'stay0') return c.diff === 0 && c.t1 === 0;
+        if (state.g4Filter === 'stay1') return c.diff === 0 && c.t1 === 1;
+        if (state.g4Filter === 'stay24') return c.diff === 0 && c.t1 >= 2;
+        if (state.g4Filter === 'down') return c.diff < 0;
+        if (state.g4Filter === 'prioritas') return (c.diff === 0 && c.t1 === 0) || c.diff < 0;
+        return true;
+      }).sort((a, b) => {
+        if (state.g4Filter === 'prioritas') return (a.diff - b.diff) || (a.t2 - b.t2) || a.code.localeCompare(b.code);
+        return (b.diff - a.diff) || (b.t2 - a.t2) || a.code.localeCompare(b.code);
+      });
+
+      const listEl = document.getElementById('trajectory-list');
+      listEl.innerHTML = '';
+
+      const loadMoreWrap = document.getElementById('g4-loadmore-wrap');
+      if (filtered.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'py-8 text-center text-xs text-[var(--muted-foreground)]';
+        empty.textContent = 'Tidak ada siswa dalam kategori ini pada filter yang dipilih.';
+        listEl.appendChild(empty);
+        loadMoreWrap.hidden = true;
+        return;
+      }
+
+      const visibleSlice = filtered.slice(0, state.g4Limit);
+      const stopX = { 0: 25, 1: 75, 2: 125, 3: 175, 4: 225 }; // across 250-unit SVG width
+      const threshX = { 1: 50, 2: 100, 3: 150 }[state.threshold];
+      const ns = 'http://www.w3.org/2000/svg';
+
+      for (const child of visibleSlice) {
+        const row = document.createElement('div');
+        row.className = 'trajectory-row grid grid-cols-12 items-center gap-2 px-2.5 py-2 text-xs';
+
+        const c1 = document.createElement('div');
+        c1.className = 'col-span-2 font-semibold text-[var(--foreground)] tabular-nums truncate';
+        c1.textContent = child.code;
+
+        const c2 = document.createElement('div');
+        c2.className = 'col-span-3 min-w-0 truncate';
+        c2.innerHTML = `<span class="font-medium text-[var(--foreground)]">${child.sekolah}</span> <span class="text-[var(--muted-foreground)]">&middot; ${child.kabupaten.replace('Kab. ', '')}</span>`;
+
+        const c3 = document.createElement('div');
+        c3.className = 'col-span-2 min-w-0 truncate text-[var(--muted-foreground)]';
+        const gShort = child.gender === 'Perempuan' ? 'P' : 'L';
+        const sesShort = child.ses === 'Menengah Bawah' ? 'MB' : (child.ses === 'Menengah Atas' ? 'MA' : 'Bwh');
+        c3.textContent = `${child.kelas} · ${gShort} · ${sesShort}`;
+
+        const c4 = document.createElement('div');
+        c4.className = 'col-span-4';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 250 22');
+        svg.setAttribute('class', 'w-full h-5 block');
+        svg.setAttribute('aria-label', `${child.code}: Tahap 1 Level ${child.t1} ke Tahap 2 Level ${child.t2}`);
+
+        const baseLine = document.createElementNS(ns, 'line');
+        baseLine.setAttribute('x1', '25'); baseLine.setAttribute('y1', '11');
+        baseLine.setAttribute('x2', '225'); baseLine.setAttribute('y2', '11');
+        baseLine.setAttribute('stroke', 'var(--card-border)'); baseLine.setAttribute('stroke-width', '1.5');
+        svg.appendChild(baseLine);
+
+        const thresh = document.createElementNS(ns, 'line');
+        thresh.setAttribute('x1', String(threshX)); thresh.setAttribute('y1', '2');
+        thresh.setAttribute('x2', String(threshX)); thresh.setAttribute('y2', '20');
+        thresh.setAttribute('stroke', '#f2af3e'); thresh.setAttribute('stroke-width', '1.25');
+        thresh.setAttribute('stroke-dasharray', '2,2');
+        svg.appendChild(thresh);
+
+        for (const lv of LEVELS) {
+          const dot = document.createElementNS(ns, 'circle');
+          dot.setAttribute('cx', String(stopX[lv.id])); dot.setAttribute('cy', '11');
+          dot.setAttribute('r', '2'); dot.setAttribute('fill', 'var(--border)');
+          svg.appendChild(dot);
+        }
+
+        const x1 = stopX[child.t1];
+        const x2 = stopX[child.t2];
+        const col1 = child.t1 === 0 ? '#78abcf' : levelById[child.t1].color;
+        const col2 = child.diff < 0 ? '#a8281c' : (child.t2 === 0 ? '#df632f' : levelById[child.t2].color);
+
+        if (child.diff !== 0) {
+          const dir = child.diff > 0 ? 1 : -1;
+          const line = document.createElementNS(ns, 'line');
+          line.setAttribute('x1', String(x1 + dir * 5)); line.setAttribute('y1', '11');
+          line.setAttribute('x2', String(x2 - dir * 7)); line.setAttribute('y2', '11');
+          line.setAttribute('stroke', col2); line.setAttribute('stroke-width', '2.25');
+          svg.appendChild(line);
+
+          const tipX = x2 - dir * 5;
+          const head = document.createElementNS(ns, 'polygon');
+          head.setAttribute('points', `${tipX},11 ${tipX - dir * 6},7.5 ${tipX - dir * 6},14.5`);
+          head.setAttribute('fill', col2);
+          svg.appendChild(head);
+
+          const d1 = document.createElementNS(ns, 'circle');
+          d1.setAttribute('cx', String(x1)); d1.setAttribute('cy', '11'); d1.setAttribute('r', '4.2');
+          d1.setAttribute('fill', 'var(--card)'); d1.setAttribute('stroke', col1); d1.setAttribute('stroke-width', '2');
+          svg.appendChild(d1);
+
+          const d2 = document.createElementNS(ns, 'circle');
+          d2.setAttribute('cx', String(x2)); d2.setAttribute('cy', '11'); d2.setAttribute('r', '5');
+          d2.setAttribute('fill', col2);
+          svg.appendChild(d2);
+        } else {
+          const ring = document.createElementNS(ns, 'circle');
+          ring.setAttribute('cx', String(x2)); ring.setAttribute('cy', '11'); ring.setAttribute('r', '6.5');
+          ring.setAttribute('fill', 'none'); ring.setAttribute('stroke', col2); ring.setAttribute('stroke-width', '1.5');
+          svg.appendChild(ring);
+
+          const d2 = document.createElementNS(ns, 'circle');
+          d2.setAttribute('cx', String(x2)); d2.setAttribute('cy', '11'); d2.setAttribute('r', '3.5');
+          d2.setAttribute('fill', col2);
+          svg.appendChild(d2);
+        }
+        c4.appendChild(svg);
+
+        const c5 = document.createElement('div');
+        c5.className = 'col-span-1 text-right tabular-nums';
+        const badge = document.createElement('span');
+        badge.className = 'inline-block px-1.5 py-0.5 rounded text-xs font-semibold';
+        if (child.diff > 0) {
+          badge.style.color = '#0874aa';
+          badge.style.backgroundColor = 'color-mix(in srgb, #0874aa 14%, transparent)';
+          badge.textContent = `+${child.diff}`;
+        } else if (child.diff < 0) {
+          badge.style.color = '#a8281c';
+          badge.style.backgroundColor = 'color-mix(in srgb, #a8281c 15%, transparent)';
+          badge.textContent = `${child.diff}`;
+        } else if (child.t1 === 0) {
+          badge.style.color = '#df632f';
+          badge.style.backgroundColor = 'color-mix(in srgb, #df632f 14%, transparent)';
+          badge.textContent = 'Tetap L0';
+        } else {
+          badge.className += ' text-[var(--muted-foreground)]';
+          badge.style.backgroundColor = 'color-mix(in srgb, var(--muted-foreground) 12%, transparent)';
+          badge.textContent = 'Tetap';
+        }
+        c5.appendChild(badge);
+
+        row.appendChild(c1);
+        row.appendChild(c2);
+        row.appendChild(c3);
+        row.appendChild(c4);
+        row.appendChild(c5);
+        listEl.appendChild(row);
+      }
+
+      if (filtered.length > visibleSlice.length) {
+        loadMoreWrap.hidden = false;
+        document.getElementById('g4-showing-meta').textContent =
+          `Menampilkan ${visibleSlice.length} dari ${filtered.length.toLocaleString('id-ID')} siswa`;
+      } else {
+        loadMoreWrap.hidden = true;
+      }
+    }
+
+    // =========================================================================
+    // 8. Bottom Reflective Notes
+    // =========================================================================
+    function renderRecommendations(scopedChildren, stats) {
+      if (stats.n === 0) {
+        document.getElementById('rec-gain').textContent = 'Tidak ada data pada filter saat ini.';
+        document.getElementById('rec-focus').textContent = '-';
+        document.getElementById('rec-equity').textContent = '-';
+        document.getElementById('btn-jump-priority').hidden = true;
+        return;
+      }
+
+      const th = state.threshold;
+      document.getElementById('rec-gain').innerHTML =
+        `Rata-rata capaian naik dari <strong>Level ${fmtNum(stats.meanT1, 2)}</strong> ke <strong>Level ${fmtNum(stats.meanT2, 2)}</strong> (+${fmtNum(stats.deltaMean, 2)}). Sebanyak <strong>${stats.up} anak (${fmtPct(stats.up, stats.n)})</strong> naik level, dan jangkauan &ge; Level ${th} naik dari <strong>${fmtNum(stats.t1ReachPct, 1)}%</strong> ke <strong>${fmtNum(stats.t2ReachPct, 1)}%</strong>.`;
+
+      const parts = [];
+      if (stats.stay0 > 0) parts.push(`<strong>${stats.stay0} anak</strong> masih bertahan di Level 0`);
+      if (stats.down > 0) parts.push(`<strong>${stats.down} anak</strong> turun level`);
+      document.getElementById('rec-focus').innerHTML = parts.length > 0
+        ? `Terdapat <strong>${stats.priorityCount} anak</strong> (${parts.join(' dan ')}) yang perlu menjadi sasaran pendampingan awal bilangan cacah dan pemahaman dasar.`
+        : `Tidak ada anak yang tertahan di Level 0 maupun turun level pada cakupan ini. Fokus dapat diarahkan untuk mendampingi siswa Level 1–2 menuju level penerapan &amp; penalaran.`;
+      document.getElementById('btn-jump-priority').hidden = stats.priorityCount === 0;
+
+      const bwh = scopedChildren.filter(c => c.ses === 'Bawah');
+      const ma = scopedChildren.filter(c => c.ses === 'Menengah Atas');
+      const pKids = scopedChildren.filter(c => c.gender === 'Perempuan');
+      const lKids = scopedChildren.filter(c => c.gender === 'Laki-laki');
+
+      const eqBits = [];
+      if (bwh.length > 0 && ma.length > 0) {
+        const sB = computeStats(bwh), sA = computeStats(ma);
+        eqBits.push(`Pada acuan &ge; Level ${th}, kelompok <strong>SES Bawah</strong> (n=${sB.n}) naik +${fmtNum(sB.deltaReachPct, 1)} poin dibanding <strong>SES Menengah Atas</strong> (n=${sA.n}) +${fmtNum(sA.deltaReachPct, 1)} poin`);
+      }
+      if (pKids.length > 0 && lKids.length > 0) {
+        const sP = computeStats(pKids), sL = computeStats(lKids);
+        eqBits.push(`capaian Tahap 2 antara Perempuan (${fmtNum(sP.t2ReachPct, 1)}%) dan Laki-laki (${fmtNum(sL.t2ReachPct, 1)}%) berada pada selisih ${fmtNum(Math.abs(sP.t2ReachPct - sL.t2ReachPct), 1)} poin`);
+      }
+      document.getElementById('rec-equity').innerHTML = eqBits.length > 0
+        ? eqBits.join('; ') + '.'
+        : `Cakupan aktif menampilkan kelompok tunggal sehingga perbandingan lintas SES/gender tidak berlaku.`;
+    }
+
+    // =========================================================================
+    // 9. Orchestration & Listeners
+    // =========================================================================
+    function renderAll() {
+      renderControls();
+      const scopedChildren = getFilteredChildren();
+      const stats = computeStats(scopedChildren);
+      renderKPIs(stats);
+      renderDivergingChart(scopedChildren, stats);
+      renderSankey(stats);
+      renderEquityChart();
+      renderTrajectory(scopedChildren, stats);
+      renderRecommendations(scopedChildren, stats);
+    }
+
+    document.getElementById('filter-kab').addEventListener('change', (e) => {
+      state.kabId = e.target.value;
+      state.sekIdx = 'all';
+      state.g4Limit = 60;
+      renderAll();
+    });
+    document.getElementById('filter-sek').addEventListener('change', (e) => {
+      state.sekIdx = e.target.value;
+      if (state.sekIdx !== 'all') {
+        const sekObj = RAW_DATA.schools[Number(state.sekIdx)];
+        if (sekObj) state.kabId = RAW_DATA.kabs[sekObj.kabIdx].id;
+      }
+      state.g4Limit = 60;
+      renderAll();
+    });
+    document.getElementById('filter-gender').addEventListener('change', (e) => {
+      state.gender = e.target.value;
+      state.g4Limit = 60;
+      renderAll();
+    });
+    document.getElementById('filter-ses').addEventListener('change', (e) => {
+      state.ses = e.target.value;
+      state.g4Limit = 60;
+      renderAll();
+    });
+    document.getElementById('filter-kelas').addEventListener('change', (e) => {
+      state.kelasIdx = e.target.value;
+      state.g4Limit = 60;
+      renderAll();
+    });
+    document.getElementById('btn-reset-filters').addEventListener('click', () => {
+      state.kabId = 'all';
+      state.sekIdx = 'all';
+      state.gender = 'all';
+      state.ses = 'all';
+      state.kelasIdx = 'all';
+      state.g4Filter = 'all';
+      state.g4Limit = 60;
+      renderAll();
+    });
+
+    document.getElementById('mode-pct').addEventListener('click', () => {
+      state.displayMode = 'pct';
+      renderAll();
+    });
+    document.getElementById('mode-count').addEventListener('click', () => {
+      state.displayMode = 'count';
+      renderAll();
+    });
+
+    document.getElementById('btn-jump-priority').addEventListener('click', () => {
+      const scoped = getFilteredChildren();
+      const stats = computeStats(scoped);
+      state.g4Filter = (stats.stay0 > 0 && stats.down > 0)
+        ? 'prioritas'
+        : (stats.stay0 > 0 ? 'stay0' : 'down');
+      state.g4Limit = 60;
+      renderTrajectory(scoped, stats);
+      document.getElementById('trajectory-list').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    document.getElementById('g4-priority-reset').addEventListener('click', () => {
+      state.g4Filter = 'all';
+      state.g4Limit = 60;
+      const scoped = getFilteredChildren();
+      renderTrajectory(scoped, computeStats(scoped));
+    });
+
+    document.getElementById('btn-load-more').addEventListener('click', () => {
+      state.g4Limit += 60;
+      const scoped = getFilteredChildren();
+      renderTrajectory(scoped, computeStats(scoped));
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>

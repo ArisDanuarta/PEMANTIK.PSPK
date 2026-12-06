@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useTransition, useEffect } from "react";
+import React, { useState, useTransition, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,6 +10,22 @@ import PemantikLogoProgress from "../../components/shared/Unitprogressbar";
 interface LoginFormProps {
   initialMaintenance?: { active: boolean; message: string } | null;
   initialApkUrl?: string | null;
+}
+
+function subscribeReducedMotion(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mediaQuery.addEventListener("change", callback);
+  return () => mediaQuery.removeEventListener("change", callback);
+}
+
+function getReducedMotionSnapshot() {
+  if (typeof window === "undefined") return false;
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function getReducedMotionServerSnapshot() {
+  return false;
 }
 
 export default function LoginForm({
@@ -22,21 +38,13 @@ export default function LoginForm({
   const [showPassword, setShowPassword] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [isNavigatingSiswa, setIsNavigatingSiswa] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const router = useRouter();
 
-  // Deteksi preferensi reduced motion dari OS pengguna
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-      setPrefersReducedMotion(mediaQuery.matches);
-      const handleChange = (e: MediaQueryListEvent) => {
-        setPrefersReducedMotion(e.matches);
-      };
-      mediaQuery.addEventListener("change", handleChange);
-      return () => mediaQuery.removeEventListener("change", handleChange);
-    }
-  }, []);
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotionSnapshot,
+    getReducedMotionServerSnapshot
+  );
 
   const handleLogin = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -60,8 +68,7 @@ export default function LoginForm({
     e.preventDefault();
     setIsNavigatingSiswa(true);
 
-    // Jika pengguna mengaktifkan reduced motion, navigasikan lebih cepat tanpa delay animasi rotasi
-    const delay = prefersReducedMotion ? 400 : 2000;
+    const delay = prefersReducedMotion ? 400 : 2200;
     setTimeout(() => {
       startTransition(() => {
         router.push("/siswa/login");
@@ -69,537 +76,359 @@ export default function LoginForm({
     }, delay);
   };
 
-  const partnerLogos = [
-    {
-      src: "/images/Klien & Partner Pemantik/Logo-Inspirasi.png",
-      alt: "Yayasan Inspirasi Pemimpin Pendidikan Indonesia",
-      name: "Inspirasi",
-    },
-    {
-      src: "/images/Klien & Partner Pemantik/Logo-Sekolahmu.png",
-      alt: "Sekolah.mu",
-      name: "Sekolah.mu",
-    },
-    {
-      src: "/images/Klien & Partner Pemantik/YSS.png",
-      alt: "Yayasan Semesta Surya",
-      name: "YSS",
-    },
-    {
-      src: "/images/Klien & Partner Pemantik/logoYGB.png",
-      alt: "Yayasan Guru Belajar",
-      name: "YGB",
-    },
-  ];
-
   const rolesList = [
-    "Super Admin",
-    "Admin Soal",
     "Mitra Komunitas",
     "Sekolah",
     "Guru",
-    "Peneliti",
   ];
 
   return (
-    <div className="min-h-[100dvh] w-full grid grid-cols-1 lg:grid-cols-12 bg-slate-50 text-slate-800">
-      {/* ── PANEL KIRI: Brand Authority & Informasi Institusi (col-span-7) ── */}
-      <section
-        className="relative col-span-12 lg:col-span-7 bg-gradient-to-br from-[#102E50] via-[#0E2845] to-[#0A1D33] text-white p-6 sm:p-10 lg:p-14 flex flex-col justify-between gap-10 overflow-hidden"
-        aria-label="Informasi Platform Pemantik"
-      >
-        {/* Dekorasi Vektor Nyala Api Halus (Non-distraktif) */}
-        <div
-          className="absolute -right-16 -top-16 w-80 h-80 opacity-5 pointer-events-none select-none"
-          aria-hidden="true"
-        >
+    <div className="login-root">
+      {/* ── PANEL KIRI: Brand Identity & Siswa Portal ── */}
+      <div className="login-left-panel">
+        {/* Ambient Glow Orbs (Subtle PSPK Brand Light) */}
+        <div className="ambient-orb ambient-orb-gold" aria-hidden="true" />
+        <div className="ambient-orb ambient-orb-blue" aria-hidden="true" />
+
+        {/* 1. Logo Header */}
+        <div className="login-logo-card">
           <Image
-            src="/images/pemantik_flame.svg"
-            alt=""
-            width={320}
-            height={320}
-            className="w-full h-full object-contain"
+            src="/images/LOGO_PEMANTIK_PUTIH_KUNING.png"
+            alt="Logo Pemantik PSPK"
+            width={240}
+            height={74}
+            priority
+            className="login-brand-img"
           />
         </div>
 
-        {/* 1. Header: Logo Pemantik Resmi */}
-        <header className="relative z-10 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Image
-              src="/images/LOGO_PEMANTIK_PUTIH_KUNING.png"
-              alt="Logo Pemantik - Platform Asesmen Literasi & Numerasi PSPK"
-              width={210}
-              height={64}
-              priority
-              className="h-10 sm:h-12 w-auto object-contain"
-            />
+        {/* 2. Hero Content */}
+        <div className="login-hero-section">
+          <div className="login-eyebrow">
+            Platform Asesmen Pemantik by PSPK
           </div>
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white/10 text-slate-200 border border-white/15 backdrop-blur-sm">
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-[#F2AF3E] animate-pulse"
-              aria-hidden="true"
-            />
-            Portal Manajemen &amp; Asesmen
-          </span>
-        </header>
-
-        {/* 2. Hero Content: Headline & Nilai Tambah Platform */}
-        <div className="relative z-10 max-w-xl my-auto py-4">
-          <div className="inline-block text-xs font-semibold uppercase tracking-widest text-[#F2AF3E] mb-3">
-            Inisiatif Riset &amp; Advokasi Kebijakan PSPK
-          </div>
-          <h1 className="font-heading text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.15] mb-4 pb-1">
-            Mengukur Mandiri, Mengembangkan Potensi{" "}
-            <span className="text-[#F2AF3E] italic">Literasi &amp; Numerasi</span>
+          <h1 className="login-main-heading">
+            Literasi &amp;<br />
+            <em>Numerasi</em>
           </h1>
-          <p className="text-sm sm:text-base text-slate-200 leading-relaxed font-normal max-w-[54ch]">
-            Sistem manajemen ujian berjenjang berbasis data yang mendampingi transformasi
-            belajar dari tingkat komunitas, dinas, sekolah, hingga ruang kelas.
+          <p className="login-hero-description">
+            Sistem manajemen ujian berjenjang yang mendukung seluruh ekosistem
+            pendidikan dari komunitas, sekolah, hingga ke setiap siswa.
           </p>
 
-          {/* Gerbang Khusus Portal Siswa & Mobile APK */}
-          <div className="mt-8 pt-6 border-t border-white/15">
-            <div className="rounded-xl bg-white/[0.08] border border-white/15 p-5 backdrop-blur-md">
-              <div className="flex items-start justify-between gap-3 mb-3.5">
-                <div>
-                  <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                    <svg
-                      className="w-4 h-4 text-[#F2AF3E]"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-                      <path d="M6 6h10" />
-                      <path d="M6 10h10" />
-                    </svg>
-                    Akses Khusus Siswa &amp; Peserta Didik
-                  </h2>
-                  <p className="text-xs text-slate-300 mt-0.5">
-                    Ingin mengerjakan asesmen tes literasi dan numerasi siswa?
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  href="/siswa/login"
-                  onClick={handleSiswaLoginClick}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-[#102E50] hover:bg-slate-100 transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2AF3E]"
+          {/* Action CTAs for Students */}
+          <div className="login-actions-container">
+            <div className="login-buttons-row">
+              {initialApkUrl && (
+                <a
+                  href={initialApkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-download-apk"
                 >
                   <svg
-                    className="w-4 h-4"
+                    width="20"
+                    height="20"
                     viewBox="0 0 24 24"
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth="2"
+                    strokeWidth="2.2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                     aria-hidden="true"
                   >
-                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
-                    <polyline points="10 17 15 12 10 7" />
-                    <line x1="15" y1="12" x2="3" y2="12" />
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                    <polyline points="7 10 12 15 17 10" />
+                    <line x1="12" y1="15" x2="12" y2="3" />
                   </svg>
-                  Buka Web Asesmen Siswa
-                </Link>
-
-                {initialApkUrl && (
-                  <a
-                    href={initialApkUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold bg-[#F2AF3E] text-[#102E50] hover:bg-[#FEBA48] transition-[background-color,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-                  >
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    Unduh Aplikasi Android
-                  </a>
-                )}
-              </div>
-              {initialApkUrl && (
-                <div className="flex items-center gap-1.5 mt-2.5 text-[11px] text-slate-300">
-                  <svg
-                    className="w-3.5 h-3.5 text-slate-400"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
-                    <line x1="12" y1="18" x2="12.01" y2="18" />
-                  </svg>
-                  Format APK siap dipasang pada perangkat tablet dan smartphone Android.
-                </div>
+                  <span>Download Aplikasi Asesmen Anak</span>
+                </a>
               )}
+
+              <Link
+                href="/siswa/login"
+                onClick={handleSiswaLoginClick}
+                className="btn-siswa-portal"
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                  <polyline points="10 17 15 12 10 7" />
+                  <line x1="15" y1="12" x2="3" y2="12" />
+                </svg>
+                <span>Login Web Asesmen Anak</span>
+              </Link>
             </div>
+
+            {initialApkUrl && (
+              <p className="login-apk-hint">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2" />
+                  <line x1="12" y1="18" x2="12.01" y2="18" />
+                </svg>
+                <span>Tersedia untuk Android &amp; Tablet</span>
+              </p>
+            )}
           </div>
         </div>
 
-        {/* 3. Footer Kiri: Mitra Strategis & PSPK Endorsement */}
-        <footer className="relative z-10 pt-4 border-t border-white/10 space-y-4">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2.5">
-              Mitra &amp; Kolaborator Gerakan
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {partnerLogos.map((partner) => (
-                <div
-                  key={partner.name}
-                  className="h-11 px-3 rounded-lg bg-white/95 border border-white/20 flex items-center justify-center transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-sm"
-                  title={partner.alt}
-                >
-                  <Image
-                    src={partner.src}
-                    alt={partner.alt}
-                    width={110}
-                    height={36}
-                    className="max-h-7 w-auto object-contain"
-                  />
+        {/* 3. Partner Logos Marquee */}
+        <div className="login-partners-wrapper">
+          <p className="login-partners-heading">Klien &amp; Partner Pemantik:</p>
+          <div className="login-marquee-box">
+            <div className={`login-marquee-track ${prefersReducedMotion ? "reduced-motion" : ""}`}>
+              {[0, 1, 2, 3].map((groupIndex) => (
+                <div className="login-marquee-group" key={groupIndex}>
+                  <div className="partner-logo-item">
+                    <Image
+                      src="/images/Klien & Partner Pemantik/Logo-Inspirasi.png"
+                      alt="Yayasan Inspirasi"
+                      width={140}
+                      height={60}
+                      className="partner-img"
+                    />
+                  </div>
+                  <div className="partner-logo-item">
+                    <Image
+                      src="/images/Klien & Partner Pemantik/Logo-Sekolahmu.png"
+                      alt="Sekolah.mu"
+                      width={140}
+                      height={60}
+                      className="partner-img"
+                    />
+                  </div>
+                  <div className="partner-logo-item">
+                    <Image
+                      src="/images/Klien & Partner Pemantik/YSS.png"
+                      alt="Yayasan Semesta Surya"
+                      width={140}
+                      height={60}
+                      className="partner-img"
+                    />
+                  </div>
+                  <div className="partner-logo-item">
+                    <Image
+                      src="/images/Klien & Partner Pemantik/logoYGB.png"
+                      alt="Yayasan Guru Belajar"
+                      width={140}
+                      height={60}
+                      className="partner-img"
+                    />
+                  </div>
                 </div>
               ))}
             </div>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400 pt-2">
-            <span className="font-medium text-slate-300">#BerpihakKepadaAnak</span>
-            <div className="flex items-center gap-2">
-              <span>Pusat Studi Pendidikan dan Kebijakan (PSPK)</span>
-              <span aria-hidden="true">·</span>
-              <span>2026</span>
-            </div>
-          </div>
+        {/* 4. Footer Kiri */}
+        <footer className="login-left-footer">
+          <span className="font-semibold text-white/80">#BerpihakKepadaAnak</span>
+          <span className="footer-dot" aria-hidden="true">·</span>
+          <span>Pusat Studi Pendidikan dan Kebijakan (PSPK) © 2026</span>
         </footer>
-      </section>
+      </div>
 
-      {/* ── PANEL KANAN: Formulir Masuk Pengguna Backoffice (col-span-5) ── */}
-      <main
-        className="col-span-12 lg:col-span-5 flex items-center justify-center p-6 sm:p-10 lg:p-12 bg-slate-50"
-        aria-label="Area Formulir Masuk"
-      >
-        <div className="w-full max-w-md">
-          {/* Kartu Formulir Berstandar Rounded-XL */}
-          <div className="bg-white rounded-xl shadow-md shadow-slate-200/60 border border-slate-200/80 p-7 sm:p-9">
-            {/* Header Kartu */}
-            <div className="text-center mb-6">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-[#102E50] border border-blue-100 mb-3">
-                <svg
-                  className="w-3.5 h-3.5 text-[#102E50]"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" />
-                </svg>
-                Portal Petugas &amp; Pendidik
+      {/* ── PANEL KANAN: Formulir Kredensial ── */}
+      <div className="login-right-panel">
+        <div className="login-card">
+          <div className="login-card-header">
+            <span className="login-portal-badge">
+              PORTAL LOGIN
+            </span>
+            <h2 className="login-card-title">Masuk ke Sistem</h2>
+            <p className="login-card-subtitle">
+              Masukkan kredensial akun Anda untuk melanjutkan ke dashboard
+            </p>
+          </div>
+
+          {/* Maintenance Alert jika aktif */}
+          {initialMaintenance?.active && (
+            <div className="login-maintenance-banner" role="status">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#d97706"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="maintenance-icon"
+                aria-hidden="true"
+              >
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+              <div>
+                <strong className="maintenance-title">Mode Pemeliharaan Sistem</strong>
+                <p className="maintenance-desc">{initialMaintenance.message}</p>
+                <p className="maintenance-sub">Hanya Super Admin yang dapat login saat ini.</p>
               </div>
-              <h2 className="font-heading text-2xl sm:text-3xl font-bold text-[#102E50] tracking-tight mb-1.5 pb-1">
-                Masuk ke Sistem
-              </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Masukkan kredensial akun Anda untuk mengakses panel manajemen asesmen.
-              </p>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="login-form" noValidate>
+            {/* Input Username */}
+            <div className="form-field">
+              <label htmlFor="login-username" className="field-label">
+                Username <span className="field-req">*</span>
+              </label>
+              <div className="field-input-box">
+                <span className="field-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </span>
+                <input
+                  id="login-username"
+                  name="username"
+                  type="text"
+                  className={`field-input ${error ? "field-input-error" : ""}`}
+                  placeholder="Masukkan username atau NIP"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  autoComplete="username"
+                  autoFocus
+                  aria-describedby={error ? "login-error-text" : undefined}
+                  aria-invalid={error ? "true" : "false"}
+                />
+              </div>
             </div>
 
-            {/* Peringatan Mode Pemeliharaan (Jika Aktif) */}
-            {initialMaintenance?.active && (
-              <div
-                role="status"
-                className="mb-5 p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex gap-3 items-start leading-relaxed"
-              >
-                <svg
-                  className="w-5 h-5 text-amber-600 shrink-0 mt-0.5"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+            {/* Input Password */}
+            <div className="form-field">
+              <label htmlFor="login-password" className="field-label">
+                Kata Sandi <span className="field-req">*</span>
+              </label>
+              <div className="field-input-box">
+                <span className="field-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                </span>
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  className={`field-input field-input-pass ${error ? "field-input-error" : ""}`}
+                  placeholder="Masukkan kata sandi"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  aria-describedby={error ? "login-error-text" : undefined}
+                  aria-invalid={error ? "true" : "false"}
+                />
+                <button
+                  type="button"
+                  className="btn-toggle-pass"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                 >
-                  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
-                  <line x1="12" y1="9" x2="12" y2="13" />
-                  <line x1="12" y1="17" x2="12.01" y2="17" />
+                  {showPassword ? (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                      <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                  ) : (
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Error Message */}
+            {error && (
+              <div id="login-error-text" className="login-error-box" role="alert">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="8" x2="12" y2="12" />
+                  <line x1="12" y1="16" x2="12.01" y2="16" />
                 </svg>
-                <div>
-                  <strong className="font-semibold block text-amber-950 mb-0.5">
-                    Sistem Dalam Pemeliharaan
-                  </strong>
-                  <p>{initialMaintenance.message}</p>
-                  <p className="text-[11px] text-amber-700 mt-1 italic">
-                    Hanya Super Admin yang dapat mengakses sistem saat ini.
-                  </p>
-                </div>
+                <span>{error}</span>
               </div>
             )}
 
-            {/* Formulir Utama */}
-            <form onSubmit={handleLogin} noValidate className="space-y-4">
-              {/* Field 1: Username / NIP */}
-              <div>
-                <label
-                  htmlFor="login-username"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Username atau NIP <span className="text-[#A8281C]">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-                  <input
-                    id="login-username"
-                    name="username"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    autoFocus
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Masukkan username atau NIP"
-                    aria-describedby={error ? "login-error-message" : undefined}
-                    aria-invalid={error ? "true" : "false"}
-                    className={`w-full pl-9 pr-3.5 py-2.5 rounded-lg border text-sm text-slate-900 bg-white placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#102E50] focus-visible:ring-offset-1 ${
-                      error ? "border-[#A8281C] ring-1 ring-[#A8281C]/20" : "border-slate-300"
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {/* Field 2: Kata Sandi */}
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Kata Sandi <span className="text-[#A8281C]">*</span>
-                </label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                  </div>
-                  <input
-                    id="login-password"
-                    name="password"
-                    type={showPassword ? "text" : "password"}
-                    required
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi"
-                    aria-describedby={error ? "login-error-message" : undefined}
-                    aria-invalid={error ? "true" : "false"}
-                    className={`w-full pl-9 pr-10 py-2.5 rounded-lg border text-sm text-slate-900 bg-white placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#102E50] focus-visible:ring-offset-1 ${
-                      error ? "border-[#A8281C] ring-1 ring-[#A8281C]/20" : "border-slate-300"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600 focus:outline-none focus-visible:text-[#102E50]"
-                  >
-                    {showPassword ? (
-                      <svg
-                        className="w-4 h-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                        <line x1="1" y1="1" x2="23" y2="23" />
-                      </svg>
-                    ) : (
-                      <svg
-                        className="w-4 h-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {/* Tampilan Pesan Kesalahan Terstruktur */}
-              {error && (
-                <div
-                  id="login-error-message"
-                  role="alert"
-                  className="flex items-start gap-2.5 p-3 rounded-lg bg-red-50 border border-red-200 text-[#A8281C] text-xs font-medium leading-relaxed"
-                >
-                  <svg
-                    className="w-4 h-4 text-[#A8281C] shrink-0 mt-0.5"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <circle cx="12" cy="12" r="10" />
-                    <line x1="12" y1="8" x2="12" y2="12" />
-                    <line x1="12" y1="16" x2="12.01" y2="16" />
+            {/* Submit Button */}
+            <button
+              type="submit"
+              id="login-submit-btn"
+              className="btn-submit"
+              disabled={isPending}
+            >
+              {isPending ? (
+                <>
+                  <span className="submit-spinner" aria-hidden="true" />
+                  <span>Memproses...</span>
+                </>
+              ) : (
+                <>
+                  <span>Masuk ke Dashboard</span>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
                   </svg>
-                  <span>{error}</span>
-                </div>
+                </>
               )}
+            </button>
+          </form>
 
-              {/* Tombol Masuk Utama (Navy PSPK dengan Tactile Feedback) */}
-              <button
-                type="submit"
-                id="login-submit-btn"
-                disabled={isPending || !username.trim() || !password}
-                className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#102E50] hover:bg-[#0C233D] text-white font-semibold text-sm shadow-sm transition-[background-color,transform,opacity] duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102E50] focus-visible:ring-offset-2"
-              >
-                {isPending ? (
-                  <>
-                    <svg
-                      className="animate-spin -ml-1 mr-2 h-4 w-4 text-white"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      aria-hidden="true"
-                    >
-                      <circle
-                        className="opacity-25"
-                        cx="12"
-                        cy="12"
-                        r="10"
-                        stroke="currentColor"
-                        strokeWidth="4"
-                      />
-                      <path
-                        className="opacity-75"
-                        fill="currentColor"
-                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                      />
-                    </svg>
-                    <span>Memproses Autentikasi...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Masuk ke Dashboard</span>
-                    <svg
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                      <polyline points="12 5 19 12 12 19" />
-                    </svg>
-                  </>
-                )}
-              </button>
-            </form>
-
-            {/* Penanda Peran Terkelola */}
-            <div className="mt-6 pt-5 border-t border-slate-100 text-center">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2.5">
-                Mendukung Hak Akses Peran
-              </span>
-              <div className="flex flex-wrap items-center justify-center gap-1.5">
-                {rolesList.map((role) => (
-                  <span
-                    key={role}
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200"
-                  >
-                    {role}
-                  </span>
-                ))}
-              </div>
+          {/* Role Pills Footer */}
+          <div className="login-roles-section">
+            <span className="roles-title">Mendukung Hak Akses Peran:</span>
+            <div className="roles-list">
+              {rolesList.map((role) => (
+                <span key={role} className="role-pill">
+                  {role}
+                </span>
+              ))}
             </div>
           </div>
-
-          {/* Bantuan Teknis */}
-          <div className="mt-4 text-center">
-            <p className="text-xs text-slate-500">
-              Mengalami kendala akun? Hubungi administrator instansi Anda atau tim teknis PSPK.
-            </p>
-          </div>
         </div>
-      </main>
 
-      {/* ── Overlay Transisi Buka Buku Menuju Portal Siswa (Accessible) ── */}
+        {/* Bantuan Teknis */}
+        <p className="login-support-note">
+          Mengalami kendala akun? Hubungi administrator instansi Anda atau tim teknis PSPK.
+        </p>
+      </div>
+
+      {/* ── Overlay Transisi Buka Buku Menuju Portal Siswa ── */}
       <div
-        className={`fixed inset-0 bg-[#102E50] z-50 flex items-center justify-center transition-all ${
-          prefersReducedMotion
-            ? "duration-300"
-            : "duration-600 [perspective:1500px]"
-        } ${
-          isNavigatingSiswa
-            ? "opacity-100 pointer-events-auto [transform:rotateY(0deg)]"
-            : "opacity-0 pointer-events-none [transform:rotateY(90deg)]"
+        className={`page-transition-overlay ${isNavigatingSiswa ? "active" : ""} ${
+          prefersReducedMotion ? "reduced" : ""
         }`}
-        style={{ transformOrigin: "right center" }}
         role="dialog"
         aria-modal="true"
         aria-label="Menyiapkan Portal Siswa"
       >
-        <div className="flex flex-col items-center justify-center text-center p-6 text-white max-w-sm">
+        <div className="page-transition-inner">
           {isNavigatingSiswa && (
             <PemantikLogoProgress
               value={100}
@@ -611,14 +440,586 @@ export default function LoginForm({
               emptyColor="rgba(255, 255, 255, 0.15)"
             />
           )}
-          <h3 className="font-heading text-xl font-semibold mt-4 text-white">
-            Menyiapkan Portal Siswa...
-          </h3>
-          <p className="text-xs text-slate-300 mt-1">
-            Mengalihkan ke ruang asesmen literasi dan numerasi siswa.
-          </p>
+          <p className="transition-text">Menyiapkan Portal Siswa...</p>
         </div>
       </div>
+
+      {/* ── SCOPED CSS YANG MENGUNCI WARNA DAN TATA LETAK TANPA TERTABRAK GLOBALS ── */}
+      <style>{`
+        .login-root {
+          min-height: 100dvh;
+          width: 100%;
+          display: grid;
+          grid-template-columns: 55% 45%;
+          background: #f3f5f7;
+          overflow-x: hidden;
+        }
+
+        /* ── Left Panel ────────────────────────────────────────────── */
+        .login-left-panel {
+          background: #102E50;
+          padding: clamp(1.75rem, 4vh, 3.25rem) clamp(2rem, 3.5vw, 4rem);
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+          gap: clamp(1.25rem, 2.5vh, 2.5rem);
+          position: relative;
+          overflow: hidden;
+          color: #ffffff;
+        }
+
+        /* Ambient Glow (Elegance, bukan neon AI) */
+        .ambient-orb {
+          position: absolute;
+          border-radius: 50%;
+          pointer-events: none;
+          z-index: 0;
+        }
+        .ambient-orb-gold {
+          width: 520px;
+          height: 520px;
+          top: -180px;
+          right: -160px;
+          background: radial-gradient(circle, rgba(242, 175, 62, 0.14) 0%, transparent 68%);
+        }
+        .ambient-orb-blue {
+          width: 440px;
+          height: 440px;
+          bottom: -140px;
+          left: -120px;
+          background: radial-gradient(circle, rgba(8, 116, 170, 0.22) 0%, transparent 68%);
+        }
+
+        /* Logo Card */
+        .login-logo-card {
+          position: relative;
+          z-index: 1;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(255, 255, 255, 0.16);
+          border-radius: 12px;
+          padding: 0.75rem 1.15rem;
+          display: inline-flex;
+          align-items: center;
+          backdrop-filter: blur(8px);
+          width: fit-content;
+        }
+        .login-brand-img {
+          width: clamp(160px, 14vw, 220px);
+          height: auto;
+          display: block;
+        }
+
+        /* Hero */
+        .login-hero-section {
+          position: relative;
+          z-index: 1;
+          flex: 1;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          max-width: 540px;
+        }
+        .login-eyebrow {
+          font-size: 0.75rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.18em;
+          color: #F2AF3E !important;
+          margin-bottom: 0.85rem;
+          display: block;
+        }
+        .login-main-heading {
+          font-family: var(--font-heading), Georgia, serif;
+          font-size: clamp(2.2rem, min(4.2vw, 5.2vh), 3.4rem);
+          font-weight: 700;
+          color: #ffffff !important;
+          line-height: 1.12;
+          margin-bottom: 1.15rem;
+          letter-spacing: -0.02em;
+        }
+        .login-main-heading em {
+          color: #F2AF3E !important;
+          font-style: italic;
+        }
+        .login-hero-description {
+          font-size: clamp(0.95rem, 1.8vh, 1.1rem);
+          color: rgba(255, 255, 255, 0.82) !important;
+          line-height: 1.6;
+          margin-bottom: 1.85rem;
+        }
+
+        /* Actions / Buttons */
+        .login-actions-container {
+          position: relative;
+          z-index: 2;
+          display: flex;
+          flex-direction: column;
+          gap: 0.85rem;
+        }
+        .login-buttons-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.85rem;
+          align-items: center;
+        }
+        .btn-download-apk {
+          background-color: #F2AF3E;
+          color: #102E50 !important;
+          font-weight: 700;
+          font-size: 0.95rem;
+          padding: 0.85rem 1.65rem;
+          border-radius: 9999px;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.65rem;
+          text-decoration: none;
+          box-shadow: 0 4px 18px rgba(242, 175, 62, 0.35);
+          transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+          border: none;
+          cursor: pointer;
+        }
+        .btn-download-apk:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 6px 24px rgba(242, 175, 62, 0.5);
+          background-color: #FEBA48;
+        }
+        .btn-download-apk:active {
+          transform: scale(0.98);
+        }
+        .btn-siswa-portal {
+          background: rgba(255, 255, 255, 0.12);
+          color: #ffffff !important;
+          font-weight: 600;
+          font-size: 0.95rem;
+          padding: 0.85rem 1.65rem;
+          border-radius: 9999px;
+          display: inline-flex;
+          align-items: center;
+          gap: 0.65rem;
+          text-decoration: none;
+          border: 1px solid rgba(255, 255, 255, 0.28);
+          backdrop-filter: blur(8px);
+          transition: background-color 150ms ease, transform 150ms ease;
+        }
+        .btn-siswa-portal:hover {
+          background: rgba(255, 255, 255, 0.22);
+          transform: translateY(-2px);
+        }
+        .btn-siswa-portal:active {
+          transform: scale(0.98);
+        }
+        .login-apk-hint {
+          font-size: 0.825rem;
+          color: rgba(255, 255, 255, 0.72) !important;
+          display: flex;
+          align-items: center;
+          gap: 0.45rem;
+          margin-left: 0.5rem;
+        }
+
+        /* Marquee Partners */
+        .login-partners-wrapper {
+          position: relative;
+          z-index: 1;
+          margin-top: auto;
+          width: 100%;
+          overflow: hidden;
+        }
+        .login-partners-heading {
+          font-size: 0.825rem;
+          color: rgba(255, 255, 255, 0.65) !important;
+          margin-bottom: 0.65rem;
+          font-weight: 500;
+          letter-spacing: 0.04em;
+        }
+        .login-marquee-box {
+          width: 100%;
+          overflow: hidden;
+          position: relative;
+          mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+          -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+        }
+        .login-marquee-track {
+          display: flex;
+          width: max-content;
+          animation: marqueeScroll 25s linear infinite;
+        }
+        .login-marquee-track.reduced-motion {
+          animation: none;
+        }
+        .login-marquee-group {
+          display: flex;
+          align-items: center;
+          gap: 1.5rem;
+          padding-right: 1.5rem;
+        }
+        .partner-logo-item {
+          background: #ffffff;
+          padding: 6px 14px;
+          border-radius: 8px;
+          box-shadow: 0 3px 12px rgba(0, 0, 0, 0.15);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          height: 48px;
+          transition: transform 200ms ease;
+        }
+        .partner-logo-item:hover {
+          transform: translateY(-2px);
+        }
+        .partner-img {
+          height: 32px;
+          width: auto;
+          object-fit: contain;
+          display: block;
+        }
+        @keyframes marqueeScroll {
+          0% { transform: translateX(0); }
+          100% { transform: translateX(-25%); }
+        }
+
+        /* Footer Kiri */
+        .login-left-footer {
+          position: relative;
+          z-index: 1;
+          display: flex;
+          align-items: center;
+          gap: 0.65rem;
+          font-size: 0.75rem;
+          color: rgba(255, 255, 255, 0.45) !important;
+          border-top: 1px solid rgba(255, 255, 255, 0.1);
+          padding-top: 0.85rem;
+        }
+        .footer-dot {
+          opacity: 0.5;
+        }
+
+        /* ── Right Panel ───────────────────────────────────────────── */
+        .login-right-panel {
+          background: #f3f5f7;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 2.5rem clamp(1.5rem, 3vw, 3rem);
+        }
+        .login-card {
+          width: 100%;
+          max-width: 420px;
+          background: #ffffff;
+          border-radius: 20px;
+          box-shadow: 0 10px 40px rgba(16, 46, 80, 0.10), 0 1px 3px rgba(16, 46, 80, 0.05);
+          border: 1px solid #e4e8ed;
+          padding: 2.5rem 2.5rem 2.25rem;
+        }
+        .login-card-header {
+          text-align: center;
+          margin-bottom: 1.75rem;
+        }
+        .login-portal-badge {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.4rem;
+          font-size: 0.68rem;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.12em;
+          color: #102E50;
+          background: rgba(16, 46, 80, 0.07);
+          border: 1px solid rgba(16, 46, 80, 0.14);
+          border-radius: 9999px;
+          padding: 0.3rem 0.85rem;
+          margin-bottom: 0.75rem;
+        }
+        .portal-badge-dot {
+          width: 6px;
+          height: 6px;
+          border-radius: 50%;
+          background: #F2AF3E;
+        }
+        .login-card-title {
+          font-family: var(--font-heading), Georgia, serif;
+          font-size: 1.75rem;
+          font-weight: 700;
+          color: #102E50 !important;
+          margin-bottom: 0.35rem;
+          font-style: italic;
+        }
+        .login-card-subtitle {
+          font-size: 0.825rem;
+          color: #6c757d;
+          line-height: 1.5;
+        }
+
+        /* Maintenance Banner */
+        .login-maintenance-banner {
+          background: #fffbeb;
+          border: 1px solid #fcd34d;
+          border-radius: 10px;
+          padding: 0.85rem 1rem;
+          margin-bottom: 1.25rem;
+          display: flex;
+          gap: 0.75rem;
+          align-items: flex-start;
+          font-size: 0.8rem;
+        }
+        .maintenance-icon {
+          flex-shrink: 0;
+          margin-top: 0.1rem;
+        }
+        .maintenance-title {
+          display: block;
+          color: #92400e;
+          font-weight: 700;
+          margin-bottom: 0.2rem;
+        }
+        .maintenance-desc {
+          color: #b45309;
+          margin: 0;
+          line-height: 1.4;
+        }
+        .maintenance-sub {
+          color: #b45309;
+          font-size: 0.725rem;
+          font-style: italic;
+          margin-top: 0.35rem;
+        }
+
+        /* Form */
+        .login-form {
+          display: flex;
+          flex-direction: column;
+          gap: 1.25rem;
+        }
+        .form-field {
+          display: flex;
+          flex-direction: column;
+        }
+        .field-label {
+          font-size: 0.78rem;
+          font-weight: 600;
+          color: #343a40;
+          margin-bottom: 0.45rem;
+        }
+        .field-req {
+          color: #A8281C;
+        }
+        .field-input-box {
+          position: relative;
+          display: flex;
+          align-items: center;
+        }
+        .field-icon {
+          position: absolute;
+          left: 0.95rem;
+          color: #adb5bd;
+          pointer-events: none;
+          display: flex;
+          align-items: center;
+        }
+        .field-input {
+          width: 100%;
+          height: 44px;
+          padding: 0 1rem 0 2.5rem;
+          border: 1px solid #ced4da;
+          border-radius: 10px;
+          font-size: 0.9rem;
+          color: #212529;
+          background: #ffffff;
+          transition: border-color 150ms ease, box-shadow 150ms ease;
+          outline: none;
+        }
+        .field-input:focus {
+          border-color: #102E50;
+          box-shadow: 0 0 0 3px rgba(16, 46, 80, 0.12);
+        }
+        .field-input-pass {
+          padding-right: 2.75rem;
+        }
+        .field-input-error {
+          border-color: #A8281C !important;
+          box-shadow: 0 0 0 3px rgba(168, 40, 28, 0.12) !important;
+        }
+        .btn-toggle-pass {
+          position: absolute;
+          right: 0.85rem;
+          background: none;
+          border: none;
+          color: #adb5bd;
+          cursor: pointer;
+          padding: 0.25rem;
+          display: flex;
+          align-items: center;
+          transition: color 150ms ease;
+        }
+        .btn-toggle-pass:hover {
+          color: #495057;
+        }
+
+        /* Error Box */
+        .login-error-box {
+          background: rgba(168, 40, 28, 0.08);
+          border: 1px solid rgba(168, 40, 28, 0.22);
+          border-radius: 8px;
+          padding: 0.65rem 0.85rem;
+          font-size: 0.78rem;
+          color: #A8281C;
+          display: flex;
+          align-items: flex-start;
+          gap: 0.5rem;
+          line-height: 1.45;
+          font-weight: 500;
+        }
+
+        /* Submit Button */
+        .btn-submit {
+          width: 100%;
+          height: 46px;
+          background: #102E50;
+          color: #ffffff !important;
+          border: none;
+          border-radius: 10px;
+          font-weight: 600;
+          font-size: 0.95rem;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 0.5rem;
+          box-shadow: 0 4px 12px rgba(16, 46, 80, 0.2);
+          transition: background-color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+          margin-top: 0.35rem;
+        }
+        .btn-submit:hover:not(:disabled) {
+          background: #0C233D;
+          box-shadow: 0 6px 18px rgba(16, 46, 80, 0.3);
+          transform: translateY(-1px);
+        }
+        .btn-submit:active:not(:disabled) {
+          transform: scale(0.98);
+        }
+        .btn-submit:disabled {
+          opacity: 0.65;
+          cursor: not-allowed;
+        }
+        .submit-spinner {
+          width: 16px;
+          height: 16px;
+          border: 2px solid rgba(255, 255, 255, 0.3);
+          border-top-color: #ffffff;
+          border-radius: 50%;
+          animation: spin 700ms linear infinite;
+        }
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+
+        /* Roles List */
+        .login-roles-section {
+          margin-top: 1.75rem;
+          padding-top: 1.25rem;
+          border-top: 1px solid #e9ecef;
+          text-align: center;
+        }
+        .roles-title {
+          font-size: 0.7rem;
+          font-weight: 600;
+          text-transform: uppercase;
+          letter-spacing: 0.08em;
+          color: #adb5bd;
+          display: block;
+          margin-bottom: 0.65rem;
+        }
+        .roles-list {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.4rem;
+          justify-content: center;
+        }
+        .role-pill {
+          font-size: 0.68rem;
+          font-weight: 600;
+          padding: 0.2rem 0.65rem;
+          border-radius: 9999px;
+          border: 1px solid #ced4da;
+          color: #495057;
+          background: #f8f9fa;
+        }
+        .login-support-note {
+          font-size: 0.75rem;
+          color: #adb5bd;
+          text-align: center;
+          margin-top: 1.25rem;
+          max-width: 360px;
+        }
+
+        /* ── Page Transition (Buka Buku) ───────────────────────────── */
+        .page-transition-overlay {
+          position: fixed;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          background: #102E50;
+          z-index: 9999;
+          transform-origin: right center;
+          transform: perspective(1500px) rotateY(90deg);
+          transition: transform 0.6s cubic-bezier(0.645, 0.045, 0.355, 1), opacity 0.4s ease;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          color: #ffffff;
+          pointer-events: none;
+          opacity: 0;
+        }
+        .page-transition-overlay.active {
+          transform: perspective(1500px) rotateY(0deg);
+          pointer-events: auto;
+          opacity: 1;
+        }
+        .page-transition-overlay.reduced {
+          transform: none !important;
+          transition: opacity 0.3s ease;
+        }
+        .page-transition-inner {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          opacity: 0;
+          transition: opacity 0.3s ease 0.3s;
+        }
+        .page-transition-overlay.active .page-transition-inner {
+          opacity: 1;
+        }
+        .transition-text {
+          font-weight: 600;
+          font-size: 1.15rem;
+          letter-spacing: 0.5px;
+          margin-top: 1rem;
+          color: #ffffff !important;
+        }
+
+        /* ── Responsive ────────────────────────────────────────────── */
+        @media (max-width: 960px) {
+          .login-root {
+            grid-template-columns: 1fr;
+            min-height: 100dvh;
+          }
+          .login-left-panel {
+            padding: 2.25rem 1.75rem;
+            min-height: auto;
+          }
+          .login-hero-section {
+            padding: 1.5rem 0;
+          }
+          .login-right-panel {
+            padding: 2rem 1.25rem;
+          }
+          .login-card {
+            padding: 2rem 1.5rem;
+          }
+        }
+      `}</style>
     </div>
   );
 }
