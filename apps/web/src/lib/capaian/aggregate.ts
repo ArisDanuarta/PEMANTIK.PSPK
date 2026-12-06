@@ -468,7 +468,13 @@ export function buildDivergingRows(
       }))
       .filter((row) => row.stats.totalScoped > 0)
       .sort((a, b) => a.grade - b.grade || a.label.localeCompare(b.label, "id"))
-      .map(({ grade: _grade, ...rest }) => rest);
+      .map((row): DivergingRow => ({
+        id: row.id,
+        filterKey: row.filterKey,
+        label: row.label,
+        isSummary: row.isSummary,
+        stats: row.stats,
+      }));
   } else if (dimension === "kelas_grup") {
     categoryRows = CLASS_GROUP_ORDER.map((groupKey) => {
       const subset = scopedRecords.filter((r) => r.classGroupKey === groupKey);
@@ -638,7 +644,12 @@ export function buildEquitySections(
       .filter((item) => item.stats.totalScoped > 0)
       .sort((a, b) => a.grade - b.grade || a.label.localeCompare(b.label, "id"))
       .slice(0, 8)
-      .map(({ grade: _grade, ...rest }) => rest);
+      .map((item): EquityItem => ({
+        id: item.id,
+        label: item.label,
+        color: item.color,
+        stats: item.stats,
+      }));
   }
 
   return [
