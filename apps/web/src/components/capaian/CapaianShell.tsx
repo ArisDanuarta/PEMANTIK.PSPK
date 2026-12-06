@@ -37,6 +37,8 @@ import CapaianHeaderFilters, {
 } from "./CapaianHeaderFilters";
 import CapaianKpiStrip from "./CapaianKpiStrip";
 import CapaianSkeleton from "./CapaianSkeleton";
+import DivergingLevelChart from "./DivergingLevelChart";
+import SankeyFlowChart from "./SankeyFlowChart";
 
 interface CapaianShellProps {
   initialData: CapaianInitialPayload;
@@ -293,6 +295,24 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
     [filters]
   );
 
+  const handleToggleRowFilter = useCallback(
+    (filterKey: keyof CapaianFilterState, id: string) => {
+      setFilters((prev) => {
+        const nextVal = prev[filterKey] === id ? "all" : id;
+        const next = { ...prev, [filterKey]: nextVal };
+        if (filterKey === "cityKey") {
+          next.schoolId = "all";
+        }
+        if (filterKey === "schoolId" && nextVal !== "all") {
+          const sample = pairedDataset.records.find((r) => r.schoolId === nextVal);
+          if (sample) next.cityKey = sample.cityKey;
+        }
+        return next;
+      });
+    },
+    [pairedDataset.records]
+  );
+
   const handleResetFilters = useCallback(() => {
     setFilters(DEFAULT_CAPAIAN_FILTERS);
     setG4Filter("all");
@@ -397,44 +417,50 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
             phase1Label={phase1}
           />
 
-          {/* Slot Visualisasi Grafik 1-4 & Catatan Reflektif (dipasang di Task 4 & Task 5) */}
-          <section
-            aria-label="Ringkasan kesiapan visualisasi"
-            className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-xs text-slate-600 space-y-1.5"
-            data-g1-dim={g1Dimension}
-            data-g4-filter={g4Filter}
-            data-diverging-rows={divergingData.rows.length}
-            data-equity-sections={equitySections.length}
-          >
-            <p className="font-semibold text-[#102e50]">
-              Area Visualisasi Grafik 1 sampai 4 &amp; Catatan Reflektif siap dihubungkan (Task 4 &amp; Task 5).
-            </p>
-            <p>{reflectiveNotes.gainText}</p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setG1Dimension((prev) =>
-                    prev === "gender"
-                      ? scope === "community"
-                        ? "kabupaten"
-                        : "rombel"
-                      : "gender"
-                  )
-                }
-                className="sr-only"
-              >
-                Ganti dimensi
-              </button>
-              <button
-                type="button"
-                onClick={() => setThresholdOverride(activeThreshold)}
-                className="sr-only"
-              >
-                Atur acuan
-              </button>
+          <DivergingLevelChart
+            scope={scope}
+            mode={pairedDataset.mode}
+            phase1Label={phase1}
+            phase2Label={phase2}
+            levels={levels}
+            overallStats={stats}
+            chartData={divergingData}
+            dimension={g1Dimension}
+            thresholdLevel={activeThreshold}
+            thresholdOptions={thresholdOptions}
+            displayMode={displayMode}
+            filters={filters}
+            onDimensionChange={setG1Dimension}
+            onThresholdChange={setThresholdOverride}
+            onToggleRowFilter={handleToggleRowFilter}
+          />
+
+          {/* Baris Analitik 2 Kolom: Grafik 2 (Sankey) & Slot Grafik 3 (Equity) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-6 min-w-0">
+              <SankeyFlowChart
+                mode={pairedDataset.mode}
+                phase1Label={phase1}
+                phase2Label={phase2}
+                levels={levels}
+                stats={stats}
+                thresholdLevel={activeThreshold}
+                displayMode={displayMode}
+              />
             </div>
-          </section>
+
+            <section
+              aria-label="Slot Grafik 3 Equity View"
+              className="lg:col-span-6 rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-xs text-slate-600 flex flex-col justify-center space-y-1.5"
+              data-g4-filter={g4Filter}
+              data-equity-sections={equitySections.length}
+            >
+              <p className="font-semibold text-[#102e50]">
+                Slot Grafik 3 (Equity Dumbbell), Grafik 4 (Peta Panah Individu), &amp; Catatan Reflektif (Task 5).
+              </p>
+              <p>{reflectiveNotes.equityText}</p>
+            </section>
+          </div>
         </>
       )}
     </div>
