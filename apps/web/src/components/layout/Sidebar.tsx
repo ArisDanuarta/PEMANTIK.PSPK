@@ -121,6 +121,12 @@ export const Icons = {
       <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
     </svg>
   ),
+  Capaian: () => (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 3v18h18" />
+      <path d="m19 9-5 5-4-4-3 3" />
+    </svg>
+  ),
 };
 
 // Icon mapping table for server components to pass serializable icon names
@@ -139,6 +145,7 @@ const IconMap: Record<string, React.ComponentType> = {
   activity: Icons.Activity,
   dapodik: Icons.Folder,
   folder: Icons.Folder,
+  capaian: Icons.Capaian,
 };
 
 export function Sidebar({ role, roleName, userName, sections }: SidebarProps) {

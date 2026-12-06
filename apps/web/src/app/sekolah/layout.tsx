@@ -62,6 +62,7 @@ export default async function SekolahLayout({ children }: { children: React.Reac
       label: "Ujian",
       items: [
         { label: "Hasil Ujian", href: "/sekolah/laporan", icon: "report" },
+        { label: "Capaian & Perkembangan", href: "/sekolah/capaian", icon: "capaian" },
       ],
     },
     {

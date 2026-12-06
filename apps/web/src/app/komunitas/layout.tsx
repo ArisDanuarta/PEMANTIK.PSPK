@@ -66,6 +66,7 @@ export default async function KomunitasLayout({ children }: { children: React.Re
       label: "Ujian",
       items: [
         { label: "Hasil Ujian", href: "/komunitas/laporan", icon: "report" },
+        { label: "Capaian & Perkembangan", href: "/komunitas/capaian", icon: "capaian" },
       ],
     },
     {
