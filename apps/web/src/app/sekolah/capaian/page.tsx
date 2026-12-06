@@ -38,7 +38,7 @@ export default async function SekolahCapaianPage() {
 
   return (
     <div className="animate-fade-in">
-      <div className="page-breadcrumb mb-3">
+      <div className="page-breadcrumb" style={{ marginBottom: "14px" }}>
         <span>{initialData?.tenantName ?? "Sekolah"}</span>
         <span className="page-breadcrumb-sep">›</span>
         <span>Capaian &amp; Perkembangan Sekolah</span>

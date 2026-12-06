@@ -2,12 +2,14 @@
 
 import React, { useMemo, useState } from "react";
 import { formatIdNumber } from "@/lib/capaian/aggregate";
+import { formatPhaseLabel } from "@/lib/capaian/normalize";
 import type {
   CapaianMode,
   CapaianScope,
   EquityItem,
   EquitySection,
 } from "@/lib/capaian/types";
+import styles from "./capaian.module.css";
 
 interface EquityDumbbellChartProps {
   scope: CapaianScope;
@@ -27,8 +29,9 @@ export default function EquityDumbbellChart({
   sections,
 }: EquityDumbbellChartProps) {
   const [hoveredItem, setHoveredItem] = useState<EquityItem | null>(null);
+  const cleanP1 = formatPhaseLabel(phase1Label);
+  const cleanP2 = formatPhaseLabel(phase2Label);
 
-  // Hitung takeaway selisih SES tertinggi vs terendah (selain belum_ditentukan)
   const equityTitle = useMemo(() => {
     const sesSec = sections.find((s) => s.title.includes("SES"));
     const validSes = (sesSec?.items ?? []).filter(
@@ -57,13 +60,12 @@ export default function EquityDumbbellChart({
     }
     return mode === "longitudinal"
       ? `Pergeseran jangkauan ≥ Level ${thresholdLevel} antar-subkelompok`
-      : `Peta jangkauan ≥ Level ${thresholdLevel} antar-subkelompok (${phase1Label ?? "Tahap 1"})`;
-  }, [sections, mode, thresholdLevel, phase1Label]);
+      : `Peta jangkauan ≥ Level ${thresholdLevel} antar-subkelompok (${cleanP1})`;
+  }, [sections, mode, thresholdLevel, cleanP1]);
 
-  // Hitung posisi Y tiap header seksi dan baris item (geometri identik dengan referensi)
   const layout = useMemo(() => {
-    const plotLeft = 175;
-    const plotRight = 440;
+    const plotLeft = 186;
+    const plotRight = 446;
     const plotWidth = plotRight - plotLeft;
     const xAt = (pct: number) => plotLeft + (pct / 100) * plotWidth;
 
@@ -72,7 +74,7 @@ export default function EquityDumbbellChart({
       | { type: "item"; key: string; item: EquityItem; y: number };
 
     const rowPositions: RowPos[] = [];
-    let y = 22;
+    let y = 24;
     for (const sec of sections) {
       rowPositions.push({
         type: "header",
@@ -80,7 +82,7 @@ export default function EquityDumbbellChart({
         title: sec.title,
         y,
       });
-      y += 16;
+      y += 18;
       for (const item of sec.items) {
         rowPositions.push({
           type: "item",
@@ -88,12 +90,12 @@ export default function EquityDumbbellChart({
           item,
           y,
         });
-        y += 24;
+        y += 26;
       }
-      y += 6;
+      y += 8;
     }
 
-    const axisBottom = Math.max(y + 2, 120);
+    const axisBottom = Math.max(y + 4, 130);
     return { plotLeft, plotRight, xAt, rowPositions, axisBottom };
   }, [sections]);
 
@@ -103,46 +105,44 @@ export default function EquityDumbbellChart({
   return (
     <section
       aria-label="Grafik 3 Peta Pemerataan Ala PISA"
-      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between space-y-3 min-w-0 shadow-xs"
+      className={styles.card}
+      style={{ justifyContent: "space-between" }}
     >
-      <div className="space-y-1 border-b border-slate-100 pb-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Grafik 3 &middot; Peta Pemerataan Ala PISA (Equity View)
-        </p>
-        <h2
-          className="text-sm sm:text-base font-bold text-[#102e50] leading-snug"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {equityTitle}
-        </h2>
-        <p className="text-xs text-slate-600">
-          {mode === "longitudinal" ? (
-            <>
-              Persentase anak yang mencapai <strong>≥ Level {thresholdLevel}</strong> dari{" "}
-              {phase1Label ?? "Tahap 1"} (&#9675;) ke {phase2Label ?? "Tahap 2"} (&#9679;) menurut gender, SES, dan {thirdLabel}.
-            </>
-          ) : (
-            <>
-              Persentase anak yang mencapai <strong>≥ Level {thresholdLevel}</strong> pada{" "}
-              {phase1Label ?? "Tahap 1"} (&#9679;) menurut gender, SES, dan {thirdLabel}.
-            </>
-          )}
-        </p>
+      <div className={styles.cardHeader}>
+        <div className={styles.cardTitleGroup}>
+          <p className={styles.cardEyebrow}>
+            Grafik 3 &middot; Peta Pemerataan Ala PISA (Equity View)
+          </p>
+          <h2 className={styles.cardTitle}>{equityTitle}</h2>
+          <p className={styles.cardSubtitle}>
+            {mode === "longitudinal" ? (
+              <>
+                Persentase anak yang mencapai <strong>≥ Level {thresholdLevel}</strong>{" "}
+                dari {cleanP1} (&#9675;) ke {cleanP2} (&#9679;) menurut gender, SES, dan{" "}
+                {thirdLabel}.
+              </>
+            ) : (
+              <>
+                Persentase anak yang mencapai <strong>≥ Level {thresholdLevel}</strong>{" "}
+                pada {cleanP1} (&#9679;) menurut gender, SES, dan {thirdLabel}.
+              </>
+            )}
+          </p>
+        </div>
       </div>
 
       {sections.length === 0 ? (
-        <div className="py-12 text-center text-xs text-slate-500">
+        <div style={{ padding: "40px 16px", textAlign: "center", fontSize: 13, color: "#64748b" }}>
           Tidak ada data subkelompok untuk ditampilkan pada filter ini.
         </div>
       ) : (
-        <div className="w-full overflow-x-auto">
+        <div className={styles.svgScroll}>
           <svg
-            viewBox={`0 0 540 ${layout.axisBottom + 24}`}
-            className="w-full min-w-[400px] h-auto block select-none"
+            viewBox={`0 0 564 ${layout.axisBottom + 24}`}
+            style={{ width: "100%", minWidth: 420, height: "auto", display: "block", userSelect: "none" }}
             role="img"
             aria-label={`Grafik peta pemerataan persentase jangkauan minimal Level ${thresholdLevel} menurut gender, SES, dan ${thirdLabel}`}
           >
-            {/* Grid Vertikal 0% - 100% */}
             {[0, 25, 50, 75, 100].map((tick) => {
               const tx = layout.xAt(tick);
               const isMid = tick === 50;
@@ -171,7 +171,6 @@ export default function EquityDumbbellChart({
               );
             })}
 
-            {/* Baris Header Seksi & Dumbbell */}
             {layout.rowPositions.map((rp) => {
               if (rp.type === "header") {
                 return (
@@ -180,9 +179,9 @@ export default function EquityDumbbellChart({
                     x={6}
                     y={rp.y + 4}
                     fill="#64748b"
-                    fontSize="11"
+                    fontSize="10.5"
                     fontWeight="700"
-                    letterSpacing="0.03em"
+                    letterSpacing="0.05em"
                   >
                     {rp.title}
                   </text>
@@ -204,16 +203,17 @@ export default function EquityDumbbellChart({
               const readout =
                 mode === "longitudinal" && s.t2ReachPct !== null
                   ? `${formatIdNumber(s.t2ReachPct, 0)}% (${delta >= 0 ? "+" : ""}${formatIdNumber(delta, 1)})`
-                  : `${formatIdNumber(s.t1ReachPct, 0)}% (${s.t1ReachCount}/${s.totalScoped})`;
+                  : `${formatIdNumber(s.t1ReachPct, 1)}%`;
 
               const dir = x2 >= x1 ? 1 : -1;
               const showArrow = mode === "longitudinal" && Math.abs(x2 - x1) > 6;
               const tip = x2 - dir * 4;
+              const isHovered = hoveredItem?.id === item.id && hoveredItem?.label === item.label;
 
               return (
                 <g
                   key={rp.key}
-                  className="cursor-pointer"
+                  style={{ cursor: "pointer" }}
                   tabIndex={0}
                   role="button"
                   aria-label={
@@ -227,15 +227,24 @@ export default function EquityDumbbellChart({
                   onBlur={() => setHoveredItem(null)}
                 >
                   <title>{item.label}</title>
+                  <rect
+                    x={2}
+                    y={ry - 11}
+                    width={560}
+                    height={22}
+                    rx={5}
+                    fill="#0874aa"
+                    opacity={isHovered ? 0.06 : 0}
+                  />
                   <text
-                    x={layout.plotLeft - 8}
+                    x={layout.plotLeft - 10}
                     y={ry + 4}
                     textAnchor="end"
                     fill={s.totalScoped < 10 ? "#df632f" : "#102e50"}
                     fontSize="11.5"
                     fontWeight="600"
                   >
-                    {shortLabel} ({s.totalScoped})
+                    {shortLabel} ({s.totalScoped.toLocaleString("id-ID")})
                   </text>
 
                   {mode === "longitudinal" ? (
@@ -274,20 +283,21 @@ export default function EquityDumbbellChart({
                         x2={x1}
                         y2={ry}
                         stroke={col}
-                        strokeWidth="2"
-                        opacity="0.35"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                        opacity="0.3"
                       />
-                      <circle cx={x1} cy={ry} r={5} fill={col} />
+                      <circle cx={x1} cy={ry} r={5.2} fill={col} />
                     </>
                   )}
 
                   <text
-                    x={450}
+                    x={458}
                     y={ry + 4}
                     textAnchor="start"
                     fill="#102e50"
                     fontSize="11.5"
-                    fontWeight="600"
+                    fontWeight="700"
                   >
                     {readout}
                   </text>
@@ -298,32 +308,34 @@ export default function EquityDumbbellChart({
         </div>
       )}
 
-      {/* Baris Rincian Live */}
-      <div
-        aria-live="polite"
-        className="pt-2.5 border-t border-slate-100 text-xs text-slate-700 flex items-start gap-2"
-      >
+      <div aria-live="polite" className={styles.detailBar}>
         <span
-          className="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0"
+          className={styles.detailDot}
           style={{ backgroundColor: hoveredItem?.color ?? "#102e50" }}
           aria-hidden="true"
         />
-        <span className="tabular-nums">
+        <span>
           {hoveredItem ? (
             <>
-              <strong className="text-[#102e50]">
-                {hoveredItem.label} (n = {hoveredItem.stats.totalScoped.toLocaleString("id-ID")}
-                {hoveredItem.stats.totalScoped < 10 ? " · n kecil (<10), baca hati-hati" : ""}):
+              <strong style={{ color: "#102e50" }}>
+                {hoveredItem.label} (n ={" "}
+                {hoveredItem.stats.totalScoped.toLocaleString("id-ID")}
+                {hoveredItem.stats.totalScoped < 10
+                  ? " · n kecil (<10), baca hati-hati"
+                  : ""}
+                ):
               </strong>{" "}
               {mode === "longitudinal" && hoveredItem.stats.t2ReachPct !== null ? (
                 <>
                   Jangkauan ≥ Level {thresholdLevel} berubah dari{" "}
                   <strong>
-                    {hoveredItem.stats.t1ReachCount} ({formatIdNumber(hoveredItem.stats.t1ReachPct, 1)}%)
+                    {hoveredItem.stats.t1ReachCount.toLocaleString("id-ID")} (
+                    {formatIdNumber(hoveredItem.stats.t1ReachPct, 1)}%)
                   </strong>{" "}
                   ke{" "}
                   <strong>
-                    {hoveredItem.stats.t2ReachCount} ({formatIdNumber(hoveredItem.stats.t2ReachPct, 1)}%)
+                    {hoveredItem.stats.t2ReachCount?.toLocaleString("id-ID")} (
+                    {formatIdNumber(hoveredItem.stats.t2ReachPct, 1)}%)
                   </strong>{" "}
                   ({(hoveredItem.stats.deltaReachPct ?? 0) >= 0 ? "+" : ""}
                   {formatIdNumber(hoveredItem.stats.deltaReachPct ?? 0, 1)} poin).
@@ -332,7 +344,8 @@ export default function EquityDumbbellChart({
                 <>
                   Jangkauan ≥ Level {thresholdLevel} mencapai{" "}
                   <strong>
-                    {hoveredItem.stats.t1ReachCount} ({formatIdNumber(hoveredItem.stats.t1ReachPct, 1)}%)
+                    {hoveredItem.stats.t1ReachCount.toLocaleString("id-ID")} (
+                    {formatIdNumber(hoveredItem.stats.t1ReachPct, 1)}%)
                   </strong>{" "}
                   dengan rata-rata Level {formatIdNumber(hoveredItem.stats.meanT1, 2)}.
                 </>

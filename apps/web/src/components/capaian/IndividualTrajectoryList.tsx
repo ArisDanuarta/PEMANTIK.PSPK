@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { formatPhaseLabel } from "@/lib/capaian/normalize";
 import type {
   CapaianLevelScaleItem,
   CapaianMode,
@@ -9,6 +10,7 @@ import type {
   PairedStudentRecord,
   TrajectoryFilterKey,
 } from "@/lib/capaian/types";
+import styles from "./capaian.module.css";
 
 interface IndividualTrajectoryListProps {
   scope: CapaianScope;
@@ -43,7 +45,9 @@ export default function IndividualTrajectoryList({
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [visibleLimit, setVisibleLimit] = useState(PAGE_STEP);
 
-  // Debounce pencarian 300ms sesuai aturan performa INP
+  const cleanP1 = formatPhaseLabel(phase1Label);
+  const cleanP2 = formatPhaseLabel(phase2Label);
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setDebouncedQuery(searchInput.trim().toLowerCase());
@@ -60,7 +64,6 @@ export default function IndividualTrajectoryList({
     return map;
   }, [levels]);
 
-  // Basis siswa untuk daftar lintasan: matched pada 2-fase, semua t1 pada 1-fase
   const baseRecords = useMemo(
     () =>
       mode === "longitudinal"
@@ -72,22 +75,28 @@ export default function IndividualTrajectoryList({
   const filterTabs: { id: TrajectoryFilterKey; label: string }[] = useMemo(() => {
     if (mode === "longitudinal") {
       return [
-        { id: "all", label: `Semua (${stats.totalScoped})` },
-        { id: "up", label: `Naik Level (${stats.up})` },
-        { id: "stay_min", label: `Tetap di L${minLevel} (${stats.stayMin})` },
-        { id: "stay_other", label: `Tetap Lainnya (${stats.stayOther})` },
-        { id: "down", label: `Turun (${stats.down})` },
+        { id: "all", label: `Semua (${stats.totalScoped.toLocaleString("id-ID")})` },
+        { id: "up", label: `Naik Level (${stats.up.toLocaleString("id-ID")})` },
+        {
+          id: "stay_min",
+          label: `Tetap di L${minLevel} (${stats.stayMin.toLocaleString("id-ID")})`,
+        },
+        {
+          id: "stay_other",
+          label: `Tetap Lainnya (${stats.stayOther.toLocaleString("id-ID")})`,
+        },
+        { id: "down", label: `Turun (${stats.down.toLocaleString("id-ID")})` },
       ];
     }
     return [
-      { id: "all", label: `Semua (${stats.totalScoped})` },
+      { id: "all", label: `Semua (${stats.totalScoped.toLocaleString("id-ID")})` },
       {
         id: "prioritas",
-        label: `Prioritas L${minLevel} (${stats.t1Counts[minLevel] ?? 0})`,
+        label: `Prioritas L${minLevel} (${(stats.t1Counts[minLevel] ?? 0).toLocaleString("id-ID")})`,
       },
       ...levels.slice(1).map((lv) => ({
         id: `level:${lv.levelNumber}` as TrajectoryFilterKey,
-        label: `${lv.shortLabel} (${stats.t1Counts[lv.levelNumber] ?? 0})`,
+        label: `${lv.shortLabel} (${(stats.t1Counts[lv.levelNumber] ?? 0).toLocaleString("id-ID")})`,
       })),
     ];
   }, [mode, stats, minLevel, levels]);
@@ -122,7 +131,6 @@ export default function IndividualTrajectoryList({
         }
 
         if (debouncedQuery) {
-          // Saat Mode Anonim aktif, jangan mencocokkan nama asli atau NISN
           const haystack = isAnonymous
             ? `${child.anonCode} ${child.schoolName} ${child.cityLabel} ${child.rombelLabel}`.toLowerCase()
             : `${child.realName} ${child.nisn ?? ""} ${child.anonCode} ${child.schoolName} ${child.cityLabel} ${child.rombelLabel}`.toLowerCase();
@@ -165,7 +173,6 @@ export default function IndividualTrajectoryList({
     [filteredRecords, visibleLimit]
   );
 
-  // Geometri titik level dinamis pada SVG lintasan
   const svgWidth = Math.max(250, levels.length * 46);
   const stopXByLevel = useMemo(() => {
     const map = new Map<number, number>();
@@ -193,41 +200,54 @@ export default function IndividualTrajectoryList({
     <section
       id="trajectory-section"
       aria-label="Grafik 4 Peta Panah Capaian Individu"
-      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3 shadow-xs"
+      className={styles.card}
     >
-      {/* Header & Filter Tab */}
-      <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="space-y-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <div className={styles.cardHeader}>
+        <div className={styles.cardTitleGroup}>
+          <p className={styles.cardEyebrow}>
             Grafik 4 &middot; Peta Panah Capaian Individu
           </p>
-          <h2
-            className="text-sm sm:text-base font-bold text-[#102e50] leading-snug"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
+          <h2 className={styles.cardTitle}>
             {mode === "longitudinal"
-              ? `Jejak capaian ${baseRecords.length.toLocaleString("id-ID")} siswa dari ${phase1Label ?? "Tahap 1"} ke ${phase2Label ?? "Tahap 2"}`
-              : `Capaian ${baseRecords.length.toLocaleString("id-ID")} siswa pada ${phase1Label ?? "Tahap 1"} (Mode Baseline)`}
+              ? `Jejak capaian ${baseRecords.length.toLocaleString("id-ID")} siswa dari ${cleanP1} ke ${cleanP2}`
+              : `Capaian ${baseRecords.length.toLocaleString("id-ID")} siswa pada ${cleanP1} (Mode Baseline)`}
           </h2>
-          <p className="text-xs text-slate-600">
+          <p className={styles.cardSubtitle}>
             {mode === "longitudinal" ? (
               <>
                 Lingkaran kosong (&#9675;) menandai level Tahap 1, titik penuh (&#9679;) menandai level Tahap 2.{" "}
               </>
             ) : (
-              <>Titik penuh (&#9679;) menandai level capaian terbaik siswa pada Tahap 1. </>
+              <>Titik penuh (&#9679;) menandai level capaian terbaik siswa pada {cleanP1}. </>
             )}
             {isAnonymous
               ? "Mode Anonim aktif: nama dan NISN disamarkan."
-              : "Menampilkan nama asli siswa (gunakan tombol Mode Anonim di atas untuk paparan publik)."}
+              : "Menampilkan nama asli siswa (aktifkan Mode Anonim di atas untuk paparan publik)."}
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-          <div className="relative">
+        <div className={styles.g4Toolbar}>
+          <div className={styles.searchWrap}>
             <label htmlFor="capaian-search-student" className="sr-only">
-              {isAnonymous ? "Cari kode siswa atau sekolah" : "Cari nama siswa, NISN, atau sekolah"}
+              {isAnonymous
+                ? "Cari kode siswa atau sekolah"
+                : "Cari nama siswa, NISN, atau sekolah"}
             </label>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={styles.searchIcon}
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
             <input
               id="capaian-search-student"
               type="search"
@@ -240,14 +260,14 @@ export default function IndividualTrajectoryList({
                     ? "Cari nama / NISN / sekolah..."
                     : "Cari nama / NISN / kelas..."
               }
-              className="w-full sm:w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50]"
+              className={`${styles.searchInput} ${styles.searchInputWithIcon}`}
             />
           </div>
 
           <div
             role="group"
             aria-label="Filter status perkembangan individu"
-            className="flex flex-wrap items-center gap-1"
+            className={styles.filterTabs}
           >
             {filterTabs.map((tab) => {
               const active = activeFilter === tab.id;
@@ -257,10 +277,8 @@ export default function IndividualTrajectoryList({
                   type="button"
                   aria-pressed={active}
                   onClick={() => handleSelectFilter(tab.id)}
-                  className={`px-2.5 py-1 text-xs rounded-t-md border-b-2 whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50] ${
-                    active
-                      ? "border-[#102e50] bg-[#102e50]/8 text-[#102e50] font-semibold"
-                      : "border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                  className={`${styles.tabBtn} ${
+                    active ? styles.tabBtnActive : ""
                   }`}
                 >
                   {tab.label}
@@ -271,10 +289,9 @@ export default function IndividualTrajectoryList({
         </div>
       </div>
 
-      {/* Banner Prioritas Pendampingan */}
       {activeFilter === "prioritas" && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs">
-          <span className="text-[#102e50]">
+        <div className={styles.priorityBanner}>
+          <span>
             {mode === "longitudinal" ? (
               <>
                 Menampilkan gabungan <strong>Prioritas Pendampingan</strong> (siswa yang masih tertahan di Level {minLevel} atau mengalami penurunan level).
@@ -288,46 +305,40 @@ export default function IndividualTrajectoryList({
           <button
             type="button"
             onClick={() => handleSelectFilter("all")}
-            className="text-xs font-semibold underline cursor-pointer text-[#102e50] self-start sm:self-auto whitespace-nowrap"
+            className={styles.noteLinkBtn}
           >
             Tampilkan semua
           </button>
         </div>
       )}
 
-      {/* Tabel Daftar Lintasan */}
-      <div className="w-full overflow-x-auto">
-        <div className="min-w-[680px]">
-          <div className="grid grid-cols-12 items-center gap-2 px-2.5 pb-2 text-xs font-semibold text-slate-600 border-b border-slate-200">
-            <div className="col-span-2">
-              {isAnonymous ? "Kode Siswa" : "Nama Siswa"}
-            </div>
-            <div className="col-span-3">
-              {scope === "community" ? "Sekolah & Wilayah" : "Kelas / Rombel"}
-            </div>
-            <div className="col-span-2">
-              {scope === "community" ? "Kelas · Gender · SES" : "Gender · SES"}
-            </div>
+      <div className={styles.svgScroll}>
+        <div className={styles.trajectoryFrame}>
+          <div className={styles.trajectoryHead}>
+            <div>{isAnonymous ? "Kode Siswa" : "Nama Siswa"}</div>
+            <div>{scope === "community" ? "Sekolah & Wilayah" : "Kelas / Rombel"}</div>
+            <div>{scope === "community" ? "Kelas · Gender · SES" : "Gender · SES"}</div>
             <div
-              className="col-span-4 grid text-center"
               style={{
+                display: "grid",
                 gridTemplateColumns: `repeat(${Math.max(levels.length, 1)}, minmax(0, 1fr))`,
+                textAlign: "center",
               }}
             >
               {levels.map((lv) => (
                 <span key={lv.levelNumber}>{lv.shortLabel}</span>
               ))}
             </div>
-            <div className="col-span-1 text-right">Status</div>
+            <div style={{ textAlign: "right" }}>Status</div>
           </div>
 
           <div
-            className="max-h-[360px] overflow-y-auto divide-y divide-slate-100 pr-1"
+            className={styles.trajectoryBody}
             tabIndex={0}
             aria-label="Daftar lintasan capaian individu siswa"
           >
             {visibleSlice.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">
+              <p style={{ padding: "32px 16px", textAlign: "center", fontSize: 13, color: "#64748b", margin: 0 }}>
                 Tidak ada siswa dalam kategori ini pada filter yang dipilih.
               </p>
             ) : (
@@ -358,84 +369,115 @@ export default function IndividualTrajectoryList({
                       : "-";
 
                 let badgeText = `L${t1Val}`;
-                let badgeClass = "bg-slate-100 text-slate-700";
+                let badgeBg = "#f1f5f9";
+                let badgeColor = "#334155";
                 if (mode === "longitudinal") {
                   if (diff > 0) {
                     badgeText = `+${diff}`;
-                    badgeClass = "bg-[#0874aa]/15 text-[#0874aa]";
+                    badgeBg = "#e0f2fe";
+                    badgeColor = "#0874aa";
                   } else if (diff < 0) {
                     badgeText = `${diff}`;
-                    badgeClass = "bg-red-50 text-[#a8281c]";
+                    badgeBg = "#fef2f2";
+                    badgeColor = "#a8281c";
                   } else if (t1Val === minLevel) {
                     badgeText = `Tetap L${minLevel}`;
-                    badgeClass = "bg-orange-50 text-[#df632f]";
+                    badgeBg = "#fff7ed";
+                    badgeColor = "#c2410c";
                   } else {
                     badgeText = "Tetap";
-                    badgeClass = "bg-slate-100 text-slate-600";
                   }
                 } else if (t1Val === minLevel) {
-                  badgeClass = "bg-orange-50 text-[#df632f]";
+                  badgeBg = "#fff7ed";
+                  badgeColor = "#c2410c";
                 } else {
-                  badgeClass = "bg-[#0874aa]/12 text-[#102e50]";
+                  badgeBg = "#e0f2fe";
+                  badgeColor = "#102e50";
                 }
 
                 const dir = diff > 0 ? 1 : -1;
                 const tipX = x2 - dir * 5;
 
                 return (
-                  <div
-                    key={child.studentId}
-                    className="grid grid-cols-12 items-center gap-2 px-2.5 py-2 text-xs hover:bg-slate-50/90 transition-colors motion-reduce:transition-none"
-                  >
-                    <div className="col-span-2 min-w-0">
+                  <div key={child.studentId} className={styles.trajectoryRow}>
+                    <div style={{ minWidth: 0 }}>
                       <p
-                        className="font-semibold text-[#102e50] truncate tabular-nums"
+                        style={{
+                          margin: 0,
+                          fontWeight: 600,
+                          color: "#102e50",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          fontVariantNumeric: "tabular-nums",
+                        }}
                         title={displayIdentity}
                       >
                         {displayIdentity}
                       </p>
                       {!isAnonymous && child.nisn && (
-                        <p className="text-[11px] text-slate-500 tabular-nums truncate">
+                        <p
+                          style={{
+                            margin: 0,
+                            fontSize: 11,
+                            color: "#64748b",
+                            fontVariantNumeric: "tabular-nums",
+                          }}
+                        >
                           NISN {child.nisn}
                         </p>
                       )}
                     </div>
 
-                    <div className="col-span-3 min-w-0 truncate">
+                    <div
+                      style={{
+                        minWidth: 0,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                      }}
+                    >
                       {scope === "community" ? (
                         <>
-                          <span className="font-medium text-slate-800">
+                          <span style={{ fontWeight: 600, color: "#1e293b" }}>
                             {child.schoolName}
                           </span>{" "}
-                          <span className="text-slate-500">
+                          <span style={{ color: "#64748b" }}>
                             &middot; {child.cityLabel.replace(/^Kab\.\s+/, "")}
                           </span>
                         </>
                       ) : (
-                        <span className="font-medium text-slate-800">
+                        <span style={{ fontWeight: 600, color: "#1e293b" }}>
                           {child.rombelLabel}
                         </span>
                       )}
                     </div>
 
-                    <div className="col-span-2 min-w-0 truncate text-slate-600">
+                    <div
+                      style={{
+                        minWidth: 0,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
+                        color: "#475569",
+                      }}
+                    >
                       {scope === "community"
                         ? `${child.classGroupLabel} · ${gShort} · ${child.sesShortLabel}`
                         : `${gShort} · ${child.sesShortLabel}`}
                     </div>
 
-                    <div className="col-span-4">
+                    <div>
                       <svg
                         viewBox={`0 0 ${svgWidth} 22`}
-                        className="w-full h-5 block"
+                        style={{ width: "100%", height: 20, display: "block" }}
                         role="img"
                         aria-label={
                           mode === "longitudinal"
-                            ? `${displayIdentity}: Tahap 1 Level ${t1Val} ke Tahap 2 Level ${t2Val}`
-                            : `${displayIdentity}: Tahap 1 Level ${t1Val}`
+                            ? `${displayIdentity}: ${cleanP1} Level ${t1Val} ke ${cleanP2} Level ${t2Val}`
+                            : `${displayIdentity}: ${cleanP1} Level ${t1Val}`
                         }
                       >
-                        {/* Garis dasar */}
                         <line
                           x1={stopXByLevel.get(levels[0]?.levelNumber ?? 0) ?? 20}
                           y1={11}
@@ -449,7 +491,6 @@ export default function IndividualTrajectoryList({
                           strokeWidth="1.5"
                         />
 
-                        {/* Garis acuan putus-putus */}
                         {thresholdX !== null && (
                           <line
                             x1={thresholdX}
@@ -462,7 +503,6 @@ export default function IndividualTrajectoryList({
                           />
                         )}
 
-                        {/* Titik level */}
                         {levels.map((lv) => (
                           <circle
                             key={lv.levelNumber}
@@ -513,9 +553,10 @@ export default function IndividualTrajectoryList({
                       </svg>
                     </div>
 
-                    <div className="col-span-1 text-right tabular-nums">
+                    <div style={{ textAlign: "right" }}>
                       <span
-                        className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap ${badgeClass}`}
+                        className={styles.statusBadge}
+                        style={{ backgroundColor: badgeBg, color: badgeColor }}
                       >
                         {badgeText}
                       </span>
@@ -528,19 +569,20 @@ export default function IndividualTrajectoryList({
         </div>
       </div>
 
-      {/* Paginasi Muat Lebih Banyak */}
       {filteredRecords.length > visibleSlice.length && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
-          <span className="text-slate-600 tabular-nums">
+        <div className={styles.loadMoreBar}>
+          <span style={{ fontVariantNumeric: "tabular-nums" }}>
             Menampilkan {visibleSlice.length.toLocaleString("id-ID")} dari{" "}
             {filteredRecords.length.toLocaleString("id-ID")} siswa
           </span>
           <button
             type="button"
             onClick={() => setVisibleLimit((prev) => prev + PAGE_STEP)}
-            className="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 font-semibold text-[#102e50] hover:bg-slate-100 cursor-pointer whitespace-nowrap active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50]"
+            className={styles.btnSecondary}
           >
-            Tampilkan {Math.min(PAGE_STEP, filteredRecords.length - visibleSlice.length)} anak berikutnya
+            Tampilkan{" "}
+            {Math.min(PAGE_STEP, filteredRecords.length - visibleSlice.length)}{" "}
+            anak berikutnya
           </button>
         </div>
       )}

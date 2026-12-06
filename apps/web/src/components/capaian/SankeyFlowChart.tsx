@@ -2,12 +2,14 @@
 
 import React, { useMemo, useState } from "react";
 import { formatIdPercent } from "@/lib/capaian/aggregate";
+import { formatPhaseLabel } from "@/lib/capaian/normalize";
 import type {
   CapaianLevelScaleItem,
   CapaianMode,
   CapaianStats,
   DisplayMode,
 } from "@/lib/capaian/types";
+import styles from "./capaian.module.css";
 
 interface SankeyFlowChartProps {
   mode: CapaianMode;
@@ -35,6 +37,8 @@ export default function SankeyFlowChart({
   displayMode,
 }: SankeyFlowChartProps) {
   const [highlight, setHighlight] = useState<HighlightState>({ type: "none" });
+  const cleanP1 = formatPhaseLabel(phase1Label);
+  const cleanP2 = formatPhaseLabel(phase2Label);
 
   const minLevel = levels[0]?.levelNumber ?? 0;
   const maxLevel = levels[levels.length - 1]?.levelNumber ?? 0;
@@ -50,16 +54,15 @@ export default function SankeyFlowChart({
     [levels]
   );
 
-  // Hitung geometri Sankey adaptif untuk 5 level (Numerasi) maupun 9 level (Literasi)
   const layout = useMemo(() => {
     const n = stats.totalScoped;
     const countLevels = orderedDesc.length;
-    const yTop = 36;
+    const yTop = 38;
     const gap = countLevels > 6 ? 7 : 10;
-    const totalBarHeight = countLevels > 6 ? countLevels * 26 : 208;
+    const totalBarHeight = countLevels > 6 ? countLevels * 26 : 210;
     const pxPerChild = n > 0 ? totalBarHeight / n : 0;
-    const leftBarX = 122;
-    const rightBarX = 422;
+    const leftBarX = 126;
+    const rightBarX = 418;
     const barW = 16;
 
     const leftPos = new Map<number, { y: number; h: number }>();
@@ -123,7 +126,6 @@ export default function SankeyFlowChart({
       return { ...f, d, diff, targetColor, baseOpacity };
     });
 
-    // Garis acuan putus-putus antara thresholdLevel dan level tepat di bawahnya
     let threshLine: {
       leftY: number;
       rightY: number;
@@ -144,7 +146,7 @@ export default function SankeyFlowChart({
       }
     }
 
-    const svgH = Math.max(maxYLeft, maxYRight, 260) + 14;
+    const svgH = Math.max(maxYLeft, maxYRight, 265) + 14;
 
     return {
       leftBarX,
@@ -161,10 +163,18 @@ export default function SankeyFlowChart({
   const totalStay = stats.stayMin + stats.stayOther;
 
   const detailInfo = useMemo(() => {
-    if (mode !== "longitudinal" || stats.totalScoped === 0) {
+    if (mode !== "longitudinal") {
+      const minCount = stats.t1Counts[minLevel] ?? 0;
       return {
         dotColor: "#0874aa",
-        text: "Pilih minimal 2 fase asesmen untuk melihat alur perpindahan level individu.",
+        text: `Komposisi ${cleanP1}: ${minCount.toLocaleString("id-ID")} anak (${formatIdPercent(minCount, stats.totalScoped)}) berada di Level ${minLevel}, sedangkan ${stats.t1ReachCount.toLocaleString("id-ID")} anak (${formatIdPercent(stats.t1ReachCount, stats.totalScoped)}) mencapai ≥ Level ${thresholdLevel}.`,
+      };
+    }
+
+    if (stats.totalScoped === 0) {
+      return {
+        dotColor: "#64748b",
+        text: "Belum ada siswa yang menyelesaikan kedua fase pada kombinasi filter ini.",
       };
     }
 
@@ -198,7 +208,7 @@ export default function SankeyFlowChart({
         .reduce((acc, f) => acc + f.count, 0);
       return {
         dotColor: lv?.color ?? "#0874aa",
-        text: `Tahap 1 Level ${highlight.level}: ${count.toLocaleString("id-ID")} anak (${formatIdPercent(count, stats.totalScoped)}). Sebanyak ${movedUp.toLocaleString("id-ID")} anak naik ke level lebih tinggi di Tahap 2.`,
+        text: `${cleanP1} Level ${highlight.level}: ${count.toLocaleString("id-ID")} anak (${formatIdPercent(count, stats.totalScoped)}). Sebanyak ${movedUp.toLocaleString("id-ID")} anak naik ke level lebih tinggi di ${cleanP2}.`,
       };
     }
 
@@ -215,7 +225,7 @@ export default function SankeyFlowChart({
             : "tetap";
       return {
         dotColor: lv?.color ?? "#0874aa",
-        text: `Tahap 2 Level ${highlight.level}: ${c2.toLocaleString("id-ID")} anak (${formatIdPercent(c2, stats.totalScoped)}), ${diffTxt} dibanding Tahap 1.`,
+        text: `${cleanP2} Level ${highlight.level}: ${c2.toLocaleString("id-ID")} anak (${formatIdPercent(c2, stats.totalScoped)}), ${diffTxt} dibanding ${cleanP1}.`,
       };
     }
 
@@ -223,11 +233,22 @@ export default function SankeyFlowChart({
       dotColor: "#0874aa",
       text: `Ringkasan alur: ${stats.up.toLocaleString("id-ID")} anak naik level, ${totalStay.toLocaleString("id-ID")} anak tetap (${stats.stayMin} di Level ${minLevel}), dan ${stats.down.toLocaleString("id-ID")} anak turun level. Arahkan kursor ke pita untuk rincian.`,
     };
-  }, [highlight, levelByNum, maxLevel, minLevel, mode, stats, totalStay]);
+  }, [
+    cleanP1,
+    cleanP2,
+    highlight,
+    levelByNum,
+    maxLevel,
+    minLevel,
+    mode,
+    stats,
+    thresholdLevel,
+    totalStay,
+  ]);
 
   const titleText =
     mode !== "longitudinal"
-      ? "Menunggu fase pembanding untuk alur perpindahan"
+      ? `Komposisi peserta per jenjang pada ${cleanP1}`
       : stats.totalScoped > 0
         ? `${stats.up.toLocaleString("id-ID")} dari ${stats.totalScoped.toLocaleString("id-ID")} anak (${formatIdPercent(stats.up, stats.totalScoped)}) naik level pada cakupan ini`
         : "Tidak ada kohort berpasangan untuk ditampilkan";
@@ -235,45 +256,78 @@ export default function SankeyFlowChart({
   return (
     <section
       aria-label="Grafik 2 Alur Perpindahan Individu"
-      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 flex flex-col justify-between space-y-3 min-w-0 shadow-xs"
+      className={styles.card}
+      style={{ justifyContent: "space-between" }}
     >
-      <div className="space-y-1 border-b border-slate-100 pb-3">
-        <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          Grafik 2 &middot; Alur Perpindahan Individu (Level {minLevel}–{maxLevel})
-        </p>
-        <h2
-          className="text-sm sm:text-base font-bold text-[#102e50] leading-snug"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {titleText}
-        </h2>
-        <p className="text-xs text-slate-600">
-          Level {maxLevel} berada di paling atas dan Level {minLevel} di paling bawah; garis putus-putus mengikuti acuan jangkauan yang dipilih di Grafik 1.
-        </p>
+      <div className={styles.cardHeader}>
+        <div className={styles.cardTitleGroup}>
+          <p className={styles.cardEyebrow}>
+            Grafik 2 &middot;{" "}
+            {mode === "longitudinal"
+              ? `Alur Perpindahan Individu (Level ${minLevel}–${maxLevel})`
+              : `Komposisi Jenjang Level (Level ${minLevel}–${maxLevel})`}
+          </p>
+          <h2 className={styles.cardTitle}>{titleText}</h2>
+          <p className={styles.cardSubtitle}>
+            {mode === "longitudinal"
+              ? `Level ${maxLevel} berada di paling atas dan Level ${minLevel} di paling bawah; garis putus-putus mengikuti acuan jangkauan yang dipilih di Grafik 1.`
+              : `Menampilkan sebaran anak per level pada ${cleanP1}. Diagram alur perpindahan (Sankey) otomatis aktif setelah fase pembanding tersedia.`}
+          </p>
+        </div>
       </div>
 
       {mode !== "longitudinal" ? (
-        <div className="py-12 px-4 text-center rounded-lg border border-dashed border-slate-200 bg-slate-50/70 space-y-2">
-          <p className="text-sm font-semibold text-[#102e50]">
-            Mode Baseline (1 Fase Aktif)
-          </p>
-          <p className="text-xs text-slate-600 max-w-sm mx-auto">
-            Diagram alur perpindahan (Sankey) membutuhkan minimal 2 fase asesmen pada kategori yang sama. Setelah fase berikutnya selesai, perpindahan tiap anak akan otomatis muncul di sini.
-          </p>
+        <div className={styles.baselineBox}>
+          <div className={styles.baselineBars}>
+            {orderedDesc.map((lv) => {
+              const count = stats.t1Counts[lv.levelNumber] ?? 0;
+              const pct = stats.totalScoped > 0 ? (count / stats.totalScoped) * 100 : 0;
+              const isAboveThresh = lv.levelNumber >= thresholdLevel;
+              return (
+                <div key={lv.levelNumber} className={styles.baselineRow}>
+                  <span
+                    style={{
+                      fontWeight: 700,
+                      color: isAboveThresh ? "#102e50" : "#64748b",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {lv.label}
+                  </span>
+                  <div className={styles.baselineTrack}>
+                    <div
+                      className={styles.baselineFill}
+                      style={{
+                        width: `${Math.max(pct, count > 0 ? 2 : 0)}%`,
+                        backgroundColor: lv.color,
+                      }}
+                    />
+                  </div>
+                  <span className={styles.baselineValue}>
+                    {displayMode === "pct"
+                      ? `${formatIdPercent(count, stats.totalScoped)} (${count.toLocaleString("id-ID")})`
+                      : `${count.toLocaleString("id-ID")} anak`}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <div className={styles.baselineNotice}>
+            <strong>Info Mode Baseline:</strong> Baru ditemukan 1 fase asesmen ({cleanP1}). Setelah fase berikutnya selesai dikerjakan, kartu ini otomatis berubah menjadi <strong>Diagram Sankey Perpindahan Individu</strong>.
+          </div>
         </div>
       ) : stats.totalScoped === 0 ? (
-        <div className="py-12 text-center text-xs text-slate-500">
+        <div style={{ padding: "40px 16px", textAlign: "center", fontSize: 13, color: "#64748b" }}>
           Belum ada siswa yang menyelesaikan kedua fase pada kombinasi filter ini.
         </div>
       ) : (
-        <div className="w-full overflow-x-auto">
+        <div className={styles.svgScroll}>
           <svg
             viewBox={`0 0 560 ${layout.svgH}`}
-            className="w-full min-w-[420px] h-auto block select-none"
+            style={{ width: "100%", minWidth: 420, height: "auto", display: "block", userSelect: "none" }}
             role="img"
-            aria-label={`Diagram alur perpindahan anak dari Level ${minLevel} hingga Level ${maxLevel} antara ${phase1Label ?? "Tahap 1"} dan ${phase2Label ?? "Tahap 2"}`}
+            aria-label={`Diagram alur perpindahan anak dari Level ${minLevel} hingga Level ${maxLevel} antara ${cleanP1} dan ${cleanP2}`}
           >
-            {/* Header Kolom Kiri & Kanan */}
             <text
               x={layout.leftBarX + layout.barW}
               y={18}
@@ -282,7 +336,7 @@ export default function SankeyFlowChart({
               fontSize="12"
               fontWeight="700"
             >
-              {phase1Label ? `T1 · ${phase1Label.slice(0, 18)}` : "Tahap 1"}
+              T1 · {cleanP1.slice(0, 18)}
             </text>
             <text
               x={layout.rightBarX}
@@ -292,10 +346,9 @@ export default function SankeyFlowChart({
               fontSize="12"
               fontWeight="700"
             >
-              {phase2Label ? `T2 · ${phase2Label.slice(0, 18)}` : "Tahap 2"}
+              T2 · {cleanP2.slice(0, 18)}
             </text>
 
-            {/* Pita Aliran Bezier */}
             <g>
               {layout.ribbons.map((r) => {
                 let opacity = r.baseOpacity;
@@ -316,7 +369,7 @@ export default function SankeyFlowChart({
                     d={r.d}
                     fill={r.targetColor}
                     opacity={opacity}
-                    className="cursor-pointer transition-opacity duration-150 motion-reduce:transition-none"
+                    style={{ cursor: "pointer", transition: "opacity 150ms ease" }}
                     tabIndex={0}
                     role="button"
                     aria-label={`${r.count} anak dari Level ${r.from} ke Level ${r.to}`}
@@ -342,7 +395,6 @@ export default function SankeyFlowChart({
               })}
             </g>
 
-            {/* Garis Acuan Putus-putus Sinkron dengan Grafik 1 */}
             {layout.threshLine && (
               <g>
                 <line
@@ -355,20 +407,21 @@ export default function SankeyFlowChart({
                   strokeDasharray="5,3"
                 />
                 <rect
-                  x={(layout.leftBarX + layout.barW + layout.rightBarX) / 2 - 48}
-                  y={(layout.threshLine.leftY + layout.threshLine.rightY) / 2 - 17}
-                  width={96}
-                  height={16}
-                  rx={4}
+                  x={(layout.leftBarX + layout.barW + layout.rightBarX) / 2 - 50}
+                  y={(layout.threshLine.leftY + layout.threshLine.rightY) / 2 - 18}
+                  width={100}
+                  height={18}
+                  rx={9}
                   fill="#ffffff"
-                  opacity={0.9}
+                  stroke="#f2af3e"
+                  strokeWidth="1"
                 />
                 <text
                   x={(layout.leftBarX + layout.barW + layout.rightBarX) / 2}
                   y={(layout.threshLine.leftY + layout.threshLine.rightY) / 2 - 5}
                   textAnchor="middle"
                   fill="#102e50"
-                  fontSize="11.5"
+                  fontSize="11"
                   fontWeight="700"
                 >
                   Acuan L{layout.threshLine.leftMax} | L{thresholdLevel}
@@ -376,7 +429,6 @@ export default function SankeyFlowChart({
               </g>
             )}
 
-            {/* Node Kiri & Kanan beserta Label */}
             {orderedDesc.map((lv) => {
               const lp = layout.leftPos.get(lv.levelNumber);
               const rp = layout.rightPos.get(lv.levelNumber);
@@ -401,13 +453,13 @@ export default function SankeyFlowChart({
                       y={lp.y}
                       width={layout.barW}
                       height={lp.h}
-                      rx={2}
+                      rx={3}
                       fill={lv.color}
                       stroke={lv.levelNumber === minLevel ? "#9ec2dc" : "none"}
-                      className="cursor-pointer"
+                      style={{ cursor: "pointer" }}
                       tabIndex={0}
                       role="button"
-                      aria-label={`Tahap 1 ${lv.label}: ${c1} anak`}
+                      aria-label={`${cleanP1} ${lv.label}: ${c1} anak`}
                       onMouseEnter={() =>
                         setHighlight({ type: "left", level: lv.levelNumber })
                       }
@@ -435,13 +487,13 @@ export default function SankeyFlowChart({
                       y={rp.y}
                       width={layout.barW}
                       height={rp.h}
-                      rx={2}
+                      rx={3}
                       fill={lv.color}
                       stroke={lv.levelNumber === minLevel ? "#9ec2dc" : "none"}
-                      className="cursor-pointer"
+                      style={{ cursor: "pointer" }}
                       tabIndex={0}
                       role="button"
-                      aria-label={`Tahap 2 ${lv.label}: ${c2} anak`}
+                      aria-label={`${cleanP2} ${lv.label}: ${c2} anak`}
                       onMouseEnter={() =>
                         setHighlight({ type: "right", level: lv.levelNumber })
                       }
@@ -469,17 +521,13 @@ export default function SankeyFlowChart({
         </div>
       )}
 
-      {/* Baris Rincian Live */}
-      <div
-        aria-live="polite"
-        className="pt-2.5 border-t border-slate-100 text-xs text-slate-700 flex items-start gap-2"
-      >
+      <div aria-live="polite" className={styles.detailBar}>
         <span
-          className="inline-block w-2 h-2 rounded-full mt-1.5 shrink-0"
+          className={styles.detailDot}
           style={{ backgroundColor: detailInfo.dotColor }}
           aria-hidden="true"
         />
-        <span className="tabular-nums">{detailInfo.text}</span>
+        <span>{detailInfo.text}</span>
       </div>
     </section>
   );

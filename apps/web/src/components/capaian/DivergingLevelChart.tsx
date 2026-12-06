@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { formatIdNumber, formatIdPercent } from "@/lib/capaian/aggregate";
+import { formatPhaseLabel } from "@/lib/capaian/normalize";
 import type {
   CapaianFilterState,
   CapaianLevelScaleItem,
@@ -14,6 +15,7 @@ import type {
   DivergingRow,
   ThresholdOption,
 } from "@/lib/capaian/types";
+import styles from "./capaian.module.css";
 
 interface DivergingLevelChartProps {
   scope: CapaianScope;
@@ -51,6 +53,8 @@ export default function DivergingLevelChart({
   onToggleRowFilter,
 }: DivergingLevelChartProps) {
   const [hoveredRowId, setHoveredRowId] = useState<string | null>(null);
+  const cleanP1 = formatPhaseLabel(phase1Label);
+  const cleanP2 = formatPhaseLabel(phase2Label);
 
   const levelByNum = useMemo(() => {
     const map = new Map<number, CapaianLevelScaleItem>();
@@ -95,7 +99,6 @@ export default function DivergingLevelChart({
 
   const leftMaxLevel = leftLevelsDesc[0]?.levelNumber ?? minLevel;
 
-  // Judul takeaway dinamis
   const takeawayTitle = useMemo(() => {
     if (overallStats.totalScoped === 0) {
       return "Tidak ada data yang sesuai dengan kombinasi filter saat ini.";
@@ -114,8 +117,8 @@ export default function DivergingLevelChart({
       const sign = overallStats.deltaReachPct >= 0 ? "+" : "";
       return `Jangkauan ≥ Level ${thresholdLevel} ${verb} dari ${formatIdNumber(overallStats.t1ReachPct, 1)}% menjadi ${formatIdNumber(overallStats.t2ReachPct, 1)}% (${sign}${formatIdNumber(overallStats.deltaReachPct, 1)} poin)`;
     }
-    return `Sebanyak ${formatIdNumber(overallStats.t1ReachPct, 1)}% (${overallStats.t1ReachCount.toLocaleString("id-ID")} dari ${overallStats.totalScoped.toLocaleString("id-ID")} anak) mencapai ≥ Level ${thresholdLevel} pada ${phase1Label ?? "Tahap 1"}`;
-  }, [overallStats, mode, thresholdLevel, phase1Label]);
+    return `Sebanyak ${formatIdNumber(overallStats.t1ReachPct, 1)}% (${overallStats.t1ReachCount.toLocaleString("id-ID")} dari ${overallStats.totalScoped.toLocaleString("id-ID")} anak) mencapai ≥ Level ${thresholdLevel} pada ${cleanP1}`;
+  }, [overallStats, mode, thresholdLevel, cleanP1]);
 
   const activeDetailRow: DivergingRow | undefined = useMemo(() => {
     if (hoveredRowId) {
@@ -126,17 +129,17 @@ export default function DivergingLevelChart({
   }, [chartData.rows, hoveredRowId]);
 
   const formatDistribution = (counts: Record<number, number>) =>
-    levels.map((lv) => `${lv.shortLabel}:${counts[lv.levelNumber] ?? 0}`).join(", ");
+    levels.map((lv) => `${lv.shortLabel}: ${counts[lv.levelNumber] ?? 0}`).join(" · ");
 
-  // Geometri SVG persis mengikuti referensi (860px wide)
-  const rowStep = 54;
-  const topY = 40;
+  // Geometri SVG yang lega dan bebas overlap header sumbu
+  const rowStep = 58;
+  const topY = 52;
   const gridBottom = topY + chartData.rows.length * rowStep + 10;
-  const svgH = Math.max(gridBottom + 24, 120);
-  const labelX = 10;
-  const axisX = 468;
-  const scale = 2.45; // 100% = 245px -> [223 .. 713]
-  const summaryX = 732;
+  const svgH = Math.max(gridBottom + 28, 140);
+  const labelX = 12;
+  const axisX = 472;
+  const scale = 2.4; // 100% = 240px -> [232 .. 712]
+  const summaryX = 736;
 
   const leftHeaderText =
     leftLevelsDesc.length === 0
@@ -145,39 +148,37 @@ export default function DivergingLevelChart({
         ? `← Level ${leftMaxLevel}`
         : `← Level ${minLevel}–${leftMaxLevel}`;
 
+  const pillText =
+    leftLevelsDesc.length > 0
+      ? `L${leftMaxLevel} | L${thresholdLevel}`
+      : `L${thresholdLevel}`;
+
   return (
     <section
       aria-label="Grafik 1 Peta Distribusi Level Bergaya PISA"
-      className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3 shadow-xs"
+      className={styles.card}
     >
-      {/* Header & Kontrol */}
-      <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3 border-b border-slate-100 pb-3">
-        <div className="space-y-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <div className={`${styles.cardHeader} ${styles.cardHeaderRow}`}>
+        <div className={styles.cardTitleGroup}>
+          <p className={styles.cardEyebrow}>
             Grafik 1 &middot; Peta Distribusi Level {minLevel}–{maxLevel} Bergaya PISA
           </p>
-          <h2
-            className="text-sm sm:text-base font-bold text-[#102e50] leading-snug"
-            style={{ fontFamily: "var(--font-heading)" }}
-          >
-            {takeawayTitle}
-          </h2>
-          <p className="text-xs text-slate-600">
+          <h2 className={styles.cardTitle}>{takeawayTitle}</h2>
+          <p className={styles.cardSubtitle}>
             Disajikan secara deskriptif-reflektif untuk pemetaan pendampingan, bukan pemeringkatan sekolah.{" "}
             {mode === "longitudinal"
-              ? `Batang tipis = ${phase1Label ?? "Tahap 1"}, batang tebal = ${phase2Label ?? "Tahap 2"}. Klik baris untuk memfilter.`
-              : `Menampilkan distribusi ${phase1Label ?? "Tahap 1"} sebagai baseline awal. Klik baris untuk memfilter.`}
+              ? `Batang tipis = ${cleanP1}, batang tebal = ${cleanP2}. Klik baris untuk memfilter.`
+              : `Menampilkan distribusi ${cleanP1} sebagai baseline awal. Klik baris untuk memfilter.`}
           </p>
         </div>
 
-        {/* Kontrol Dimensi & Garis Acuan */}
-        <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-2.5 shrink-0">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs text-slate-600 font-medium">Bandingkan:</span>
+        <div className={styles.cardControls}>
+          <div className={styles.controlGroup}>
+            <span className={styles.controlLabel}>Bandingkan:</span>
             <div
               role="group"
               aria-label="Pilih dimensi perbandingan grafik utama"
-              className="inline-flex flex-wrap rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+              className={styles.segmented}
             >
               {dimensionOptions.map((opt) => {
                 const active = dimension === opt.id;
@@ -187,10 +188,8 @@ export default function DivergingLevelChart({
                     type="button"
                     aria-pressed={active}
                     onClick={() => onDimensionChange(opt.id)}
-                    className={`px-2.5 py-1 text-xs rounded-md whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50] ${
-                      active
-                        ? "bg-white text-[#102e50] font-semibold shadow-xs border-b-2 border-[#102e50]"
-                        : "text-slate-600 hover:text-slate-900"
+                    className={`${styles.segBtn} ${
+                      active ? styles.segBtnActive : ""
                     }`}
                   >
                     {opt.label}
@@ -201,13 +200,13 @@ export default function DivergingLevelChart({
           </div>
 
           {thresholdOptions.length > 0 && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-600 font-medium">Garis Acuan:</span>
+            <div className={styles.controlGroup}>
+              <span className={styles.controlLabel}>Garis Acuan:</span>
               {thresholdOptions.length <= 4 ? (
                 <div
                   role="group"
                   aria-label="Pilih garis acuan jangkauan level"
-                  className="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+                  className={styles.segmented}
                 >
                   {thresholdOptions.map((opt) => {
                     const active = thresholdLevel === opt.value;
@@ -217,10 +216,8 @@ export default function DivergingLevelChart({
                         type="button"
                         aria-pressed={active}
                         onClick={() => onThresholdChange(opt.value)}
-                        className={`px-2.5 py-1 text-xs rounded-md whitespace-nowrap cursor-pointer transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50] ${
-                          active
-                            ? "bg-white text-[#102e50] font-semibold shadow-xs border-b-2 border-[#102e50]"
-                            : "text-slate-600 hover:text-slate-900"
+                        className={`${styles.segBtn} ${
+                          active ? styles.segBtnActive : ""
                         }`}
                       >
                         {opt.label}
@@ -233,7 +230,8 @@ export default function DivergingLevelChart({
                   aria-label="Pilih garis acuan jangkauan level"
                   value={thresholdLevel}
                   onChange={(e) => onThresholdChange(Number(e.target.value))}
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#102e50] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50]"
+                  className={styles.selectInput}
+                  style={{ width: "auto", minWidth: 165 }}
                 >
                   {thresholdOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -247,31 +245,29 @@ export default function DivergingLevelChart({
         </div>
       </div>
 
-      {/* Catatan Top 10 Sekolah Alfabetis */}
       {chartData.showingTop10Schools && (
-        <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-600">
+        <div className={styles.infoBanner}>
           Menampilkan 10 dari {chartData.totalSchoolsCount} sekolah dengan peserta terbanyak secara alfabetis; pilih 1 kabupaten/kota pada filter di atas untuk melihat seluruh sekolah di wilayah tersebut.
         </div>
       )}
 
-      {/* SVG Diverging Chart */}
-      <div className="w-full overflow-x-auto">
+      <div className={styles.svgScroll}>
         {overallStats.totalScoped === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500">
-            Tidak ada data pada filter ini. Klik <strong>Reset Filter</strong> untuk melihat seluruh cakupan.
+          <div style={{ padding: "36px 16px", textAlign: "center", fontSize: 13, color: "#64748b" }}>
+            Tidak ada data pada filter ini. Klik <strong>Reset</strong> untuk melihat seluruh cakupan.
           </div>
         ) : (
           <svg
-            viewBox={`0 0 860 ${svgH}`}
-            className="w-full min-w-[660px] h-auto block select-none"
+            viewBox={`0 0 880 ${svgH}`}
+            style={{ width: "100%", minWidth: 680, height: "auto", display: "block", userSelect: "none" }}
             role="img"
             aria-label={`Grafik batang diverging bergaya PISA untuk distribusi Level ${minLevel} hingga Level ${maxLevel}`}
           >
-            {/* Header Sumbu */}
+            {/* Header Sumbu Bebas Overlap */}
             {leftHeaderText && (
               <text
-                x={axisX - 10}
-                y={18}
+                x={axisX - 44}
+                y={24}
                 textAnchor="end"
                 fill="#475569"
                 fontSize="12"
@@ -280,21 +276,27 @@ export default function DivergingLevelChart({
                 {leftHeaderText}
               </text>
             )}
+            <rect
+              x={axisX - 34}
+              y={8}
+              width={68}
+              height={22}
+              rx={11}
+              fill="#102e50"
+            />
             <text
               x={axisX}
-              y={18}
+              y={23}
               textAnchor="middle"
-              fill="#102e50"
-              fontSize="12"
+              fill="#ffffff"
+              fontSize="11.5"
               fontWeight="700"
             >
-              {leftLevelsDesc.length > 0
-                ? `L${leftMaxLevel} | L${thresholdLevel}`
-                : `L${thresholdLevel}`}
+              {pillText}
             </text>
             <text
-              x={axisX + 10}
-              y={18}
+              x={axisX + 44}
+              y={24}
               textAnchor="start"
               fill="#475569"
               fontSize="12"
@@ -304,11 +306,11 @@ export default function DivergingLevelChart({
             </text>
             <text
               x={summaryX}
-              y={18}
+              y={24}
               textAnchor="start"
               fill="#102e50"
               fontSize="12"
-              fontWeight="600"
+              fontWeight="700"
             >
               ≥L{thresholdLevel} {mode === "longitudinal" ? "T2" : "T1"} · Rata²
             </text>
@@ -320,7 +322,7 @@ export default function DivergingLevelChart({
                 <g key={tick}>
                   <line
                     x1={tx}
-                    y1={28}
+                    y1={38}
                     x2={tx}
                     y2={gridBottom}
                     stroke="#e2e8f0"
@@ -329,7 +331,7 @@ export default function DivergingLevelChart({
                   />
                   <text
                     x={tx}
-                    y={gridBottom + 15}
+                    y={gridBottom + 17}
                     textAnchor="middle"
                     fill="#64748b"
                     fontSize="11.5"
@@ -342,7 +344,7 @@ export default function DivergingLevelChart({
 
             {/* Baris Data */}
             {chartData.rows.map((row, idx) => {
-              const extraGap = row.isSummary ? 0 : 8;
+              const extraGap = row.isSummary ? 0 : 10;
               const baseY = topY + idx * rowStep + extraGap;
               const s = row.stats;
               const isActiveRow =
@@ -363,7 +365,7 @@ export default function DivergingLevelChart({
                       {
                         key: "t1",
                         counts: s.t1Counts,
-                        y: baseY + 2,
+                        y: baseY + 3,
                         h: 13,
                         opacity: 0.62,
                         showLabels: false,
@@ -371,8 +373,8 @@ export default function DivergingLevelChart({
                       {
                         key: "t2",
                         counts: s.t2Counts,
-                        y: baseY + 18,
-                        h: 21,
+                        y: baseY + 20,
+                        h: 22,
                         opacity: 1,
                         showLabels: true,
                       },
@@ -381,8 +383,8 @@ export default function DivergingLevelChart({
                       {
                         key: "t1",
                         counts: s.t1Counts,
-                        y: baseY + 9,
-                        h: 22,
+                        y: baseY + 10,
+                        h: 24,
                         opacity: 1,
                         showLabels: true,
                       },
@@ -405,7 +407,9 @@ export default function DivergingLevelChart({
               const deltaSign =
                 s.deltaReachPct !== null && s.deltaReachPct >= 0 ? "+" : "";
               const subRight =
-                mode === "longitudinal" && s.deltaReachPct !== null && s.meanT2 !== null
+                mode === "longitudinal" &&
+                s.deltaReachPct !== null &&
+                s.meanT2 !== null
                   ? `Δ ${deltaSign}${formatIdNumber(s.deltaReachPct, 1)} · μ ${formatIdNumber(s.meanT2, 2)}`
                   : `μ ${formatIdNumber(s.meanT1, 2)}`;
 
@@ -419,15 +423,15 @@ export default function DivergingLevelChart({
                   {idx === 1 && (
                     <line
                       x1={labelX}
-                      y1={baseY - 10}
-                      x2={848}
-                      y2={baseY - 10}
+                      y1={baseY - 12}
+                      x2={868}
+                      y2={baseY - 12}
                       stroke="#cbd5e1"
                       strokeWidth="1"
                     />
                   )}
                   <g
-                    className={row.isSummary ? "cursor-default" : "cursor-pointer"}
+                    style={{ cursor: row.isSummary ? "default" : "pointer" }}
                     tabIndex={0}
                     role={row.isSummary ? "group" : "button"}
                     aria-label={`${row.label} (n=${s.totalScoped}): jangkauan minimal Level ${thresholdLevel} ${
@@ -451,9 +455,9 @@ export default function DivergingLevelChart({
                     <rect
                       x={4}
                       y={baseY - 4}
-                      width={852}
-                      height={46}
-                      rx={6}
+                      width={872}
+                      height={50}
+                      rx={8}
                       fill={
                         isActiveRow
                           ? "#102e50"
@@ -461,61 +465,63 @@ export default function DivergingLevelChart({
                             ? "#0874aa"
                             : "transparent"
                       }
-                      opacity={isActiveRow ? 0.08 : hoveredRowId === row.id ? 0.04 : 0}
+                      opacity={isActiveRow ? 0.08 : hoveredRowId === row.id ? 0.045 : 0}
                     />
 
                     <text
                       x={labelX}
-                      y={baseY + 16}
+                      y={baseY + 18}
                       fill="#102e50"
-                      fontSize="12"
+                      fontSize="12.5"
                       fontWeight={row.isSummary || isActiveRow ? "700" : "600"}
                     >
                       {displayName}
                     </text>
                     <text
                       x={labelX}
-                      y={baseY + 32}
+                      y={baseY + 35}
                       fill={s.totalScoped < 10 ? "#df632f" : "#64748b"}
                       fontSize="11.5"
                     >
                       {subStr}
                     </text>
 
-                    {/* Segmen Batang */}
                     {stages.map((st) => {
                       let leftCursor = axisX;
                       let rightCursor = axisX;
 
                       const leftSegments = leftLevelsDesc.map((lv) => {
                         const count = st.counts[lv.levelNumber] ?? 0;
-                        const pct = s.totalScoped > 0 ? (count / s.totalScoped) * 100 : 0;
+                        const pct =
+                          s.totalScoped > 0 ? (count / s.totalScoped) * 100 : 0;
                         const w = pct * scale;
                         if (w <= 0) return null;
                         leftCursor -= w;
                         const x = leftCursor;
                         const meta = levelByNum.get(lv.levelNumber) ?? lv;
                         const txt =
-                          displayMode === "pct" ? `${Math.round(pct)}%` : `${count}`;
+                          displayMode === "pct"
+                            ? `${Math.round(pct)}%`
+                            : `${count}`;
                         return (
                           <g key={`${st.key}-L-${lv.levelNumber}`}>
                             <rect
                               x={x}
                               y={st.y}
-                              width={Math.max(w - 0.5, 1)}
+                              width={Math.max(w - 0.75, 1.5)}
                               height={st.h}
                               fill={meta.color}
                               opacity={st.opacity}
-                              rx={1.5}
+                              rx={2.5}
                             />
-                            {st.showLabels && pct >= 11 && (
+                            {st.showLabels && pct >= 10 && (
                               <text
                                 x={x + w / 2}
                                 y={st.y + st.h / 2 + 4}
                                 textAnchor="middle"
                                 fill={meta.textOnFill}
                                 fontSize="11.5"
-                                fontWeight="600"
+                                fontWeight="700"
                               >
                                 {txt}
                               </text>
@@ -526,33 +532,36 @@ export default function DivergingLevelChart({
 
                       const rightSegments = rightLevelsAsc.map((lv) => {
                         const count = st.counts[lv.levelNumber] ?? 0;
-                        const pct = s.totalScoped > 0 ? (count / s.totalScoped) * 100 : 0;
+                        const pct =
+                          s.totalScoped > 0 ? (count / s.totalScoped) * 100 : 0;
                         const w = pct * scale;
                         if (w <= 0) return null;
                         const x = rightCursor;
                         rightCursor += w;
                         const meta = levelByNum.get(lv.levelNumber) ?? lv;
                         const txt =
-                          displayMode === "pct" ? `${Math.round(pct)}%` : `${count}`;
+                          displayMode === "pct"
+                            ? `${Math.round(pct)}%`
+                            : `${count}`;
                         return (
                           <g key={`${st.key}-R-${lv.levelNumber}`}>
                             <rect
                               x={x}
                               y={st.y}
-                              width={Math.max(w - 0.5, 1)}
+                              width={Math.max(w - 0.75, 1.5)}
                               height={st.h}
                               fill={meta.color}
                               opacity={st.opacity}
-                              rx={1.5}
+                              rx={2.5}
                             />
-                            {st.showLabels && pct >= 11 && (
+                            {st.showLabels && pct >= 10 && (
                               <text
                                 x={x + w / 2}
                                 y={st.y + st.h / 2 + 4}
                                 textAnchor="middle"
                                 fill={meta.textOnFill}
                                 fontSize="11.5"
-                                fontWeight="600"
+                                fontWeight="700"
                               >
                                 {txt}
                               </text>
@@ -569,19 +578,18 @@ export default function DivergingLevelChart({
                       );
                     })}
 
-                    {/* Ringkasan Kanan */}
                     <text
                       x={summaryX}
-                      y={baseY + 17}
+                      y={baseY + 19}
                       fill="#102e50"
-                      fontSize="12.5"
+                      fontSize="13"
                       fontWeight="700"
                     >
                       {reachMain}
                     </text>
                     <text
                       x={summaryX}
-                      y={baseY + 34}
+                      y={baseY + 36}
                       fill={
                         s.deltaReachPct !== null && s.deltaReachPct < 0
                           ? "#a8281c"
@@ -600,7 +608,7 @@ export default function DivergingLevelChart({
             {/* Garis Acuan Vertikal 0% */}
             <line
               x1={axisX}
-              y1={24}
+              y1={32}
               x2={axisX}
               y2={gridBottom}
               stroke="#102e50"
@@ -609,7 +617,7 @@ export default function DivergingLevelChart({
             />
             <text
               x={axisX}
-              y={gridBottom + 15}
+              y={gridBottom + 17}
               textAnchor="middle"
               fill="#102e50"
               fontSize="12"
@@ -621,33 +629,48 @@ export default function DivergingLevelChart({
         )}
       </div>
 
-      {/* Baris Rincian Live */}
       {activeDetailRow && overallStats.totalScoped > 0 && (
-        <div
-          aria-live="polite"
-          className="pt-2.5 border-t border-slate-100 text-xs text-slate-700 flex items-start sm:items-center gap-2"
-        >
+        <div aria-live="polite" className={styles.detailBar}>
           <span
-            className="inline-block w-2 h-2 rounded-full mt-1 sm:mt-0 shrink-0"
+            className={styles.detailDot}
             style={{ backgroundColor: hoveredRowId ? "#0874aa" : "#102e50" }}
             aria-hidden="true"
           />
-          <span className="tabular-nums">
-            <strong className="text-[#102e50]">
-              {activeDetailRow.label} (n = {activeDetailRow.stats.totalScoped.toLocaleString("id-ID")}
-              {activeDetailRow.stats.totalScoped < 10 ? ", catatan: n kecil" : ""}):
+          <span>
+            <strong style={{ color: "#102e50" }}>
+              {activeDetailRow.label} (n ={" "}
+              {activeDetailRow.stats.totalScoped.toLocaleString("id-ID")}
+              {activeDetailRow.stats.totalScoped < 10 ? ", n kecil" : ""}):
             </strong>{" "}
             {mode === "longitudinal" ? (
               <>
-                T1 [{formatDistribution(activeDetailRow.stats.t1Counts)}] &rarr; T2 [
-                {formatDistribution(activeDetailRow.stats.t2Counts)}] (jangkauan ≥ L
-                {thresholdLevel}: {formatIdPercent(activeDetailRow.stats.t1ReachCount, activeDetailRow.stats.totalScoped)} &rarr;{" "}
-                {formatIdPercent(activeDetailRow.stats.t2ReachCount ?? 0, activeDetailRow.stats.totalScoped)}).
+                {cleanP1} [{formatDistribution(activeDetailRow.stats.t1Counts)}] &rarr;{" "}
+                {cleanP2} [{formatDistribution(activeDetailRow.stats.t2Counts)}]
+                {" · "}jangkauan ≥ L{thresholdLevel}:{" "}
+                <strong>
+                  {formatIdPercent(
+                    activeDetailRow.stats.t1ReachCount,
+                    activeDetailRow.stats.totalScoped
+                  )}{" "}
+                  &rarr;{" "}
+                  {formatIdPercent(
+                    activeDetailRow.stats.t2ReachCount ?? 0,
+                    activeDetailRow.stats.totalScoped
+                  )}
+                </strong>
+                .
               </>
             ) : (
               <>
-                Distribusi [{formatDistribution(activeDetailRow.stats.t1Counts)}], jangkauan ≥ L
-                {thresholdLevel}: {formatIdPercent(activeDetailRow.stats.t1ReachCount, activeDetailRow.stats.totalScoped)}.
+                Distribusi [{formatDistribution(activeDetailRow.stats.t1Counts)}]
+                {" · "}jangkauan ≥ L{thresholdLevel}:{" "}
+                <strong>
+                  {formatIdPercent(
+                    activeDetailRow.stats.t1ReachCount,
+                    activeDetailRow.stats.totalScoped
+                  )}
+                </strong>
+                .
               </>
             )}
           </span>

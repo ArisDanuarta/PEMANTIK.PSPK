@@ -6,6 +6,7 @@ import type {
   ReflectiveNotes,
   SubjectAreaKey,
 } from "@/lib/capaian/types";
+import styles from "./capaian.module.css";
 
 interface ReflectiveNotesAndLegendProps {
   subjectArea: SubjectAreaKey;
@@ -24,94 +25,100 @@ export default function ReflectiveNotesAndLegend({
   const maxLevel = levels[levels.length - 1]?.levelNumber ?? 0;
   const subjectLabel = subjectArea === "literasi" ? "Literasi" : "Numerasi";
 
-  const gridColsClass =
-    levels.length <= 5
-      ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-5"
-      : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3";
-
   return (
-    <div className="space-y-4">
-      {/* 3 Kartu Catatan Reflektif */}
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <section
         aria-label="Catatan reflektif capaian dan perkembangan"
-        className="grid grid-cols-1 md:grid-cols-3 gap-3.5"
+        className={styles.notesGrid}
       >
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1.5 min-w-0 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#0874aa]">
+        <div className={styles.noteCard} style={{ borderLeftColor: "#0874aa" }}>
+          <p className={styles.noteHeading} style={{ color: "#0874aa" }}>
             Perkembangan Utama
           </p>
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
-            {notes.gainText}
-          </p>
+          <p className={styles.noteText}>{notes.gainText}</p>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-2 min-w-0 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#a8281c]">
+        <div className={styles.noteCard} style={{ borderLeftColor: "#a8281c" }}>
+          <p className={styles.noteHeading} style={{ color: "#a8281c" }}>
             Fokus Pendampingan
           </p>
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
-            {notes.focusText}
-          </p>
+          <p className={styles.noteText}>{notes.focusText}</p>
           {notes.hasPriority && (
             <button
               type="button"
               onClick={onJumpToPriority}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#102e50] underline underline-offset-2 hover:text-[#0874aa] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#102e50] rounded"
+              className={styles.noteLinkBtn}
             >
               Lihat daftarnya di Grafik 4 &rarr;
             </button>
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-1.5 min-w-0 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#102e50]">
+        <div className={styles.noteCard} style={{ borderLeftColor: "#102e50" }}>
+          <p className={styles.noteHeading} style={{ color: "#102e50" }}>
             Pola Pemerataan (SES &amp; Gender)
           </p>
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-700">
-            {notes.equityText}
-          </p>
+          <p className={styles.noteText}>{notes.equityText}</p>
         </div>
       </section>
 
-      {/* Keterangan Level Dinamis & Catatan Metodologi */}
       {levels.length > 0 && (
         <section
           aria-label={`Keterangan level ${subjectLabel} PEMANTIK`}
-          className="rounded-xl border border-slate-200 bg-white p-4 sm:p-5 space-y-3 shadow-xs"
+          className={styles.card}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-slate-100 pb-2">
-            <h2
-              className="text-xs font-semibold uppercase tracking-wider text-slate-600"
-              style={{ fontFamily: "var(--font-heading)" }}
-            >
+          <div className={`${styles.cardHeader} ${styles.cardHeaderRow}`}>
+            <h2 className={styles.cardEyebrow} style={{ color: "#102e50" }}>
               Keterangan Level {minLevel}–{maxLevel} {subjectLabel} PEMANTIK
             </h2>
-            <span className="text-xs text-slate-500">
+            <span className={styles.legendNote}>
               {levels.length} jenjang aktif sesuai konfigurasi kategori ujian
             </span>
           </div>
 
-          <div className={`grid ${gridColsClass} gap-3 text-xs leading-relaxed`}>
+          <div
+            className={
+              levels.length <= 5
+                ? styles.levelDescGrid5
+                : styles.levelDescGridMany
+            }
+          >
             {levels.map((lv) => (
               <div
                 key={lv.levelNumber}
-                className="border-l-4 pl-3 space-y-0.5"
+                className={styles.levelDescItem}
                 style={{
                   borderLeftColor:
                     lv.levelNumber === minLevel ? "#9ec2dc" : lv.color,
                 }}
               >
-                <p className="font-bold text-[#102e50]">
+                <p
+                  style={{
+                    margin: 0,
+                    fontWeight: 700,
+                    fontSize: 13,
+                    color: "#102e50",
+                  }}
+                >
                   {lv.label}
                   {lv.subtitle ? ` · ${lv.subtitle}` : ""}
                 </p>
-                <p className="text-slate-600">{lv.description}</p>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 12,
+                    lineHeight: 1.55,
+                    color: "#475569",
+                  }}
+                >
+                  {lv.description}
+                </p>
               </div>
             ))}
           </div>
 
-          <p className="pt-2.5 border-t border-slate-100 text-xs text-slate-600 leading-relaxed">
-            <strong className="text-[#102e50]">Catatan Metodologi PEMANTIK:</strong>{" "}
+          <p className={styles.methodologyNote}>
+            <strong style={{ color: "#102e50" }}>Catatan Metodologi PEMANTIK:</strong>{" "}
             Karena asesmen adaptif menuntut ketuntasan tiap jenjang untuk naik ke level berikutnya, capaian disajikan memakai{" "}
             <strong>label level ({minLevel}–{maxLevel})</strong> tanpa pengelompokan lulus atau gagal, mengambil{" "}
             <strong>capaian terbaik</strong> per anak pada tiap fase, serta mengurutkan daftar sekolah secara{" "}
