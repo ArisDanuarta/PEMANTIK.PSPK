@@ -42,6 +42,7 @@ import EquityDumbbellChart from "./EquityDumbbellChart";
 import IndividualTrajectoryList from "./IndividualTrajectoryList";
 import ReflectiveNotesAndLegend from "./ReflectiveNotesAndLegend";
 import SankeyFlowChart from "./SankeyFlowChart";
+import styles from "./capaian.module.css";
 
 interface CapaianShellProps {
   initialData: CapaianInitialPayload;
@@ -79,9 +80,8 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
     DEFAULT_CAPAIAN_FILTERS
   );
 
-  const [g1Dimension, setG1Dimension] = useState<DivergingDimension>(
-    scope === "community" ? "kabupaten" : "rombel"
-  );
+  const [g1DimensionOverride, setG1DimensionOverride] =
+    useState<DivergingDimension | null>(null);
   const [thresholdOverride, setThresholdOverride] = useState<number | null>(null);
   const [g4Filter, setG4Filter] = useState<TrajectoryFilterKey>("all");
 
@@ -109,6 +109,7 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
     setPhase1(nextPhases.phase1);
     setPhase2(nextPhases.phase2);
     setFilters(DEFAULT_CAPAIAN_FILTERS);
+    setG1DimensionOverride(null);
     setThresholdOverride(null);
     setG4Filter("all");
     setIsLoadingCategory(false);
@@ -202,6 +203,14 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
       label: SES_LABELS[k],
     }));
   }, [pairedDataset.records]);
+
+  // Smart default dimensi Grafik 1: jika komunitas hanya punya <= 1 wilayah (mis. semua Wilayah Belum Diisi),
+  // tampilkan dimensi Sekolah (alfabetis) agar langsung memberi wawasan perbandingan nyata
+  const g1Dimension: DivergingDimension = useMemo(() => {
+    if (g1DimensionOverride) return g1DimensionOverride;
+    if (scope === "school") return "rombel";
+    return cityOptions.length > 1 ? "kabupaten" : "sekolah";
+  }, [g1DimensionOverride, scope, cityOptions.length]);
 
   const scopedRecords = useMemo(
     () => filterPairedRecords(pairedDataset.records, filters),
@@ -345,39 +354,38 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
   // Empty state jika komunitas/sekolah belum memiliki sesi ujian selesai sama sekali
   if (categories.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white p-10 text-center space-y-3 shadow-xs">
-        <div className="mx-auto w-12 h-12 rounded-full bg-slate-100 text-[#102e50] flex items-center justify-center">
-          <svg
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M3 3v18h18" />
-            <path d="m19 9-5 5-4-4-3 3" />
-          </svg>
+      <div className={styles.root}>
+        <div className={styles.emptyCard}>
+          <div className={styles.emptyIconWrap}>
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 3v18h18" />
+              <path d="m19 9-5 5-4-4-3 3" />
+            </svg>
+          </div>
+          <h2 className={styles.cardTitle}>
+            Belum Ada Data Capaian &amp; Perkembangan
+          </h2>
+          <p className={styles.cardSubtitle} style={{ maxWidth: 460 }}>
+            Halaman ini akan menampilkan peta distribusi level, alur perpindahan anak, dan peta pemerataan setelah minimal satu sesi asesmen selesai dikerjakan di{" "}
+            {scope === "community" ? "sekolah binaan komunitas ini" : "sekolah ini"}.
+          </p>
         </div>
-        <h2
-          className="text-lg font-bold text-[#102e50]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Belum Ada Data Capaian &amp; Perkembangan
-        </h2>
-        <p className="text-sm text-slate-600 max-w-md mx-auto">
-          Halaman ini akan menampilkan peta distribusi level, alur perpindahan anak, dan peta pemerataan setelah minimal satu sesi asesmen selesai dikerjakan di{" "}
-          {scope === "community" ? "sekolah binaan komunitas ini" : "sekolah ini"}.
-        </p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto space-y-5 min-w-0">
+    <div className={styles.root}>
       <CapaianHeaderFilters
         scope={scope}
         tenantName={tenantName}
@@ -414,17 +422,12 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
       />
 
       {errorMessage && (
-        <div
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <p className="text-xs sm:text-sm font-medium text-[#a8281c]">
-            {errorMessage}
-          </p>
+        <div role="alert" className={styles.alertError}>
+          <span>{errorMessage}</span>
           <button
             type="button"
             onClick={() => loadCategory(selectedCategoryId)}
-            className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#a8281c] text-white hover:opacity-90 cursor-pointer whitespace-nowrap self-start sm:self-auto active:scale-[0.98]"
+            className={styles.btnDanger}
           >
             Coba Lagi
           </button>
@@ -454,35 +457,31 @@ export default function CapaianShell({ initialData }: CapaianShellProps) {
             thresholdOptions={thresholdOptions}
             displayMode={displayMode}
             filters={filters}
-            onDimensionChange={setG1Dimension}
+            onDimensionChange={setG1DimensionOverride}
             onThresholdChange={setThresholdOverride}
             onToggleRowFilter={handleToggleRowFilter}
           />
 
-          {/* Baris Analitik 2 Kolom: Grafik 2 (Sankey) & Grafik 3 (Equity Dumbbell) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-6 min-w-0 flex flex-col">
-              <SankeyFlowChart
-                mode={pairedDataset.mode}
-                phase1Label={phase1}
-                phase2Label={phase2}
-                levels={levels}
-                stats={stats}
-                thresholdLevel={activeThreshold}
-                displayMode={displayMode}
-              />
-            </div>
+          {/* Baris Analitik 2 Kolom: Grafik 2 (Sankey/Komposisi) & Grafik 3 (Equity Dumbbell) */}
+          <div className={styles.twoColGrid}>
+            <SankeyFlowChart
+              mode={pairedDataset.mode}
+              phase1Label={phase1}
+              phase2Label={phase2}
+              levels={levels}
+              stats={stats}
+              thresholdLevel={activeThreshold}
+              displayMode={displayMode}
+            />
 
-            <div className="lg:col-span-6 min-w-0 flex flex-col">
-              <EquityDumbbellChart
-                scope={scope}
-                mode={pairedDataset.mode}
-                phase1Label={phase1}
-                phase2Label={phase2}
-                thresholdLevel={activeThreshold}
-                sections={equitySections}
-              />
-            </div>
+            <EquityDumbbellChart
+              scope={scope}
+              mode={pairedDataset.mode}
+              phase1Label={phase1}
+              phase2Label={phase2}
+              thresholdLevel={activeThreshold}
+              sections={equitySections}
+            />
           </div>
 
           {/* Grafik 4: Peta Panah Capaian Individu */}
