@@ -181,6 +181,17 @@ function extractFirstNumber(text: string): number | null {
   return match ? Number.parseInt(match[0], 10) : null;
 }
 
+export function formatPhaseLabel(raw: string | null | undefined): string {
+  const clean = (raw ?? "").trim();
+  if (!clean) return "Tahap 1";
+  // Ubah format snake_case / huruf kecil seperti "fase_1" atau "tahap_2" menjadi "Fase 1" / "Tahap 2"
+  if (/^[a-z]+[_-]\d+$/i.test(clean)) {
+    const [word, num] = clean.split(/[_-]/);
+    return `${word.charAt(0).toUpperCase()}${word.slice(1).toLowerCase()} ${num}`;
+  }
+  return clean;
+}
+
 /**
  * Mengurutkan nama fase secara natural: angka fase naik, lalu tanggal selesai paling awal, lalu alfabetis.
  */
